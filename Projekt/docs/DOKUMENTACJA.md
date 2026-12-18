@@ -198,6 +198,7 @@ Trajektoria odniesienia kończy się na 82%, czyli z zapasem 2 p.p. nad celem. W
 | **STD-100 / STD-90** | PI, T_ref = 30°C | profil + nadzór + tablica BMS | od razu do 100 / 90% | brak | brak |
 | **LIFE** | GS-PI + FF + grzanie | I_an + nadzór + CV | „just in time” do 79% | chłodzenie > 29°C | brak |
 | **LIFE-ADAPT** | jak LIFE | jak LIFE | jak LIFE, cel z λ | jak LIFE, próg z λ | **RLS i PI ustawiają λ** |
+| **LIFE-PRO** | jak LIFE | jak LIFE | jak LIFE-ADAPT | także bez ładowarki: chłodzenie powyżej 33°C z energii baterii, do 31°C | jak LIFE-ADAPT |
 
 ---
 
@@ -293,7 +294,7 @@ Najważniejsze obserwacje:
 - **Pętla adaptacyjna rozdziela ochronę tam, gdzie jest potrzebna:** w Opolu i Madrycie λ spada do 0 (SOC do 85%, komfort). W Dubaju λ rośnie do nasycenia λ = 1 po około 4 latach. To typowy przykład nasycenia elementu wykonawczego: cel 82% nie jest osiągalny, ale 80% tak.
 - **Uczciwy koszt:** 80% SOH w Dubaju kosztuje około 400 kWh/rok energii termicznej (około 10% energii jazdy) i średni SOC 60%.
 
-Uwaga do T_c,max: w Dubaju pakiet nagrzewa się do około 41,5°C na parkingu bez wtyczki (otoczenie 42°C). To nie jest efekt ładowania, a BTMS nie działa w uśpieniu.
+Uwaga do T_c,max: w Dubaju pakiet nagrzewa się do około 41,5°C na parkingu bez wtyczki (otoczenie 42°C). To nie jest efekt ładowania, a BTMS nie działa w uśpieniu. Rozwiązanie opisuje eksperyment E11.
 
 ![SOH](../figures/e05_soh_trajectories.png)
 ![Rozkład strat](../figures/e05_loss_breakdown.png)
@@ -360,6 +361,78 @@ Model `simulink/btms_life_simulink.slx` buduje skrypt `build_btms_simulink.m`. H
 ![Simulink](../figures/e09_simulink_diagram.png)
 ![Simulink i MATLAB](../figures/e09_simulink_vs_matlab_0C.png)
 
+### E10. Stabilność odporna pętli chłodzenia
+
+Stan układu zamkniętego to $x = [T_c,\ T_s,\ \hat T_c,\ z]^T$, a jego macierz $A(\rho, u_0, \delta)$ zależy od punktu pracy i odchyłek parametrów δ. Jeśli istnieje jedna macierz $P \succ 0$, dla której
+
+$$A_i^T P + P A_i + 2\alpha P \prec 0 \qquad \text{dla każdego wariantu } i,$$
+
+to $V(x) = x^T P x$ maleje co najmniej jak $e^{-2\alpha t}$ przy dowolnie szybkich zmianach ρ i u₀. Problem jest wypukły. Rozwiązuje go metoda elipsoidy napisana od podstaw, a największe α wyznacza bisekcja.
+
+| regulator | warianty | wspólna P | gwarantowane α |
+|---|---:|---|---:|
+| PI | 952 | istnieje | 1,41·10⁻⁴ 1/s |
+| GS | 952 | istnieje | 1,05·10⁻⁴ 1/s |
+
+Warianty obejmują ρ od 4 do 20 K, u₀ równe 0 i 1 oraz wszystkie kombinacje odchyłek: G_cs i G_cool ±20%, pojemności cieplne ±10%, G_amb ±50%. Warunek sprawdzono na siatce ρ co 0,5 K (powyżej 14 K co 1 K).
+
+Najgorszy szczyt funkcji wrażliwości wynosi 1,07, a najmniejszy dopuszczalny czas opóźnienia 6,2 min (200 losowych zestawów parametrów na punkt pracy).
+
+Analiza uwzględnia ograniczenie mocy chłodzenia. Od ρ = 13,8 K odbiór ciepła osiąga 6,5 kW i wzmocnienie obiektu przestaje rosnąć, więc pulsacja odcięcia w punkcie projektowym ρ = 17 K wynosi 2,33 mrad/s. Analiza E03 pomija to ograniczenie i podaje 2,61 mrad/s. Dla ρ od 6 do 13,8 K obie analizy są zgodne (2,61 mrad/s).
+
+![Stabilność odporna](../figures/e10_robust_stability.png)
+
+### E11. Ochrona baterii na postoju
+
+W Dubaju auto stoi 9,5 godziny dziennie bez ładowarki przy temperaturze do 42,5°C. LIFE-PRO chłodzi wtedy pakiet energią z baterii, dopóki SOC przekracza 30%. Próg 32°C ma histerezę ±1 K.
+
+| Dubaj | LIFE-ADAPT | LIFE-PRO |
+|---|---:|---:|
+| SOH po 10 latach | 80,8% | 81,3% |
+| najwyższa Tc w pracy | 41,5°C | 33,0°C |
+| miesiące z Tc powyżej 40°C | 30 | 0 |
+| energia układu termicznego | 396 kWh/rok | 444 kWh/rok |
+
+W Opolu i Madrycie próg nie jest przekraczany, więc obie strategie dają ten sam wynik. Niższy próg dalej poprawia trwałość: 26°C daje 81,9% kosztem 547 kWh/rok.
+
+![Ochrona na postoju](../figures/e11_parking_protection.png)
+
+### E12. Wkład kolejnych mechanizmów
+
+Mechanizmy dodawane są po kolei do strategii STD-100. Zmiana SOH po 10 latach w punktach procentowych:
+
+| Mechanizm | Opole | Madryt | Dubaj |
+|---|---:|---:|---:|
+| docelowy SOC 79% zamiast 100% | +5,9 | +4,6 | +5,7 |
+| ładowanie kończone przed wyjazdem | +1,0 | +1,3 | +1,9 |
+| limit anody i podgrzewanie | −0,3 | −0,2 | −0,1 |
+| chłodzenie GS w jeździe | +0,2 | +0,3 | +0,9 |
+| chłodzenie przy ładowarce | 0,0 | 0,0 | +0,7 |
+| pętla SOH | −0,3 | −0,6 | +2,5 |
+| chłodzenie postojowe | 0,0 | 0,0 | +0,5 |
+
+Przy SOC do 79% litowanie w codziennej eksploatacji już nie występuje, więc limit anody i podgrzewanie nie zwiększają trwałości. Ich zyskiem jest czas: 21 zamiast 47 minut ładowania przy 0°C (E02). W Opolu i Madrycie pętla SOH oddaje część trwałości jako zasięg, podnosząc docelowy SOC do 85%. Wkład zależy od kolejności dodawania.
+
+![Wkład mechanizmów](../figures/e12_ablation.png)
+
+### E13. Czas do 80% SOH i koszt
+
+| Lata do 80% SOH | STD-100 | STD-90 | LIFE | LIFE-ADAPT | LIFE-PRO |
+|---|---:|---:|---:|---:|---:|
+| Opole | 10,8 | 15,4 | 22,7 | 21,6 | 21,6 |
+| Madryt | 9,4 | 12,2 | 16,2 | 15,2 | 15,2 |
+| Dubaj | 5,2 | 6,2 | 8,7 | 10,7 | 11,3 |
+
+Koszt na 100 km to cena pakietu podzielona przez czas do 80% SOH, powiększona o energię układu termicznego i podzielona przez roczny przebieg 21,2 tys. km. Założenia: 600 zł za kWh pojemności i 1 zł za kWh energii. Wartości powyżej 10 lat są ekstrapolacją modelu starzenia.
+
+![Trwałość i koszt](../figures/e13_service_life.png)
+
+### E14. Analiza wrażliwości
+
+Jeden parametr obiektu albo sposobu użytkowania zmienia się przy niezmienionym regulatorze. Najsilniej działa liczba szybkich ładowań: przejście z 0 na 8 w miesiącu zmienia SOH o 8,3 p.p. przy STD-90 i o 5,1 p.p. przy LIFE-ADAPT. Pętla SOH zmniejsza wrażliwość na każdy z ośmiu parametrów i w żadnym wariancie SOH nie spada poniżej 81,8%.
+
+![Wrażliwość](../figures/e14_sensitivity.png)
+
 ### Testy poprawności (`run_tests`)
 
 | test | wynik | wartość |
@@ -376,6 +449,9 @@ Model `simulink/btms_life_simulink.slx` buduje skrypt `build_btms_simulink.m`. H
 | T10 kalibracja, starzenie kalendarzowe 9% po 10 latach w 25°C | OK | 0.0900 |
 | T11 powtarzalność, to samo ziarno daje ten sam wynik | OK | SOH(1 rok) = 0.96243 |
 | T12 pakiet 96s50p, 175 Ah, 60,48 kWh, 53,76 mOhm | OK |  |
+| T13 złożenie mechanizmów daje strategię LIFE | OK | SOH(1 rok) = 0.96345 |
+| T14 LIFE-PRO w Dubaju, rdzeń w pracy poniżej 40°C | OK | Tc,max = 33.0 °C |
+| T15 energia chłodzenia postojowego pobrana z baterii | OK | różnica mocy 0.0% |
 
 ---
 
@@ -384,6 +460,7 @@ Model `simulink/btms_life_simulink.slx` buduje skrypt `build_btms_simulink.m`. H
 - Współczynniki starzenia pochodzą z literatury, a nie z badań tego ogniwa. Wartości bezwzględne SOH wymagają kalibracji. Porównanie strategii jest wiarygodniejsze niż pojedyncze liczby.
 - Pakiet modelujemy jako jedno „średnie” ogniwo, bez rozrzutu parametrów i gradientów temperatury między modułami.
 - Litowanie opisuje model progowy (potencjał anody z ECM), a nie elektrochemiczny model P2D.
+- W jeździe i przy ładowaniu energia układu termicznego jest liczona osobno i nie obciąża SOC. Wyjątkiem jest chłodzenie postojowe w LIFE-PRO, zasilane z baterii.
 - Klimat to sinusoida: bez pogody, nasłonecznienia i parkowania w garażu. Jeden reprezentatywny dzień przypada na miesiąc.
 - Pomiar SOH w pętli adaptacyjnej modelujemy jako wartość prawdziwą + szum. W BMS wymaga to estymatora pojemności (np. liczenia ładunku między punktami OCV).
 
@@ -394,7 +471,8 @@ Model `simulink/btms_life_simulink.slx` buduje skrypt `build_btms_simulink.m`. H
 ```
 Projekt/
 ├── start_here.m              menu
-├── run_all.m                 testy + E01–E09 + results/PODSUMOWANIE.md
+├── run_all.m                 testy, E01–E14, results/PODSUMOWANIE.md
+├── panel.m                   interaktywny panel
 ├── bms_setup.m               ścieżki
 ├── config/   bms_params.m, bms_derive.m      parametry ([W]/[L]/[Z])
 ├── model/    pack_step.m                     ECM 1RC + termika (niejawny Euler)
@@ -407,7 +485,7 @@ Projekt/
 ├── sim/      bms_step.m                      krok układu zamkniętego
 │             simulate_session.m, simulate_day.m, simulate_lifetime.m
 │             climate_profile.m, ambient_temp.m, init_state.m
-├── experiments/ exp01 … exp08, perturb_params.m
+├── experiments/ exp01 … exp08, exp10 … exp14, make_overview.m, perturb_params.m
 ├── lab/      lab1 do lab5, ćwiczenia laboratoryjne (opis: LABORATORIUM.md)
 ├── simulink/ build_btms_simulink.m, run_simulink_validation.m, btms_life_simulink.slx
 ├── tests/    run_tests.m

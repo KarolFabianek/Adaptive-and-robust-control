@@ -1,15 +1,6 @@
 function run_all(opts)
-%RUN_ALL  Uruchamia cały projekt: testy, eksperymenty E01 do E09 i podsumowanie.
+%RUN_ALL  Uruchamia cały projekt: testy, eksperymenty E01 do E14 i podsumowanie.
 %
-%   run_all                          pełny przebieg (Monte Carlo N = 50)
-%   run_all(struct('quick', 1))      szybki przebieg z Monte Carlo N = 10,
-%                                    nadpisuje wyniki E06
-%   run_all(struct('simulink', 0))   przebieg bez Simulinka
-%   run_all(struct('summary', 1))    tylko odtworzenie results/PODSUMOWANIE.md z plików CSV
-%
-%   Pełny przebieg trwa około 25 min przy zasilaniu z sieci. Na laptopie
-%   zasilanym z baterii obliczenia trwają 3 do 5 razy dłużej.
-%   Wyniki: results/*.csv, figures/*.png, results/PODSUMOWANIE.md
 if nargin < 1, opts = struct(); end
 if ~isfield(opts, 'quick'), opts.quick = 0; end
 if ~isfield(opts, 'simulink'), opts.simulink = 1; end
@@ -45,6 +36,12 @@ if opts.simulink
         fprintf(2, 'Simulink nie jest zainstalowany, eksperyment E09 pominięty.\n');
     end
 end
+t = tic; exp10_robust_stability();    czas('E10', t);
+t = tic; exp11_parking_protection();  czas('E11', t);
+t = tic; exp12_ablation();            czas('E12', t);
+t = tic; exp13_service_life();        czas('E13', t);
+t = tic; exp14_sensitivity();         czas('E14', t);
+make_overview();
 write_summary(root, ok);
 fprintf('\nGotowe w %.1f min. Podsumowanie: results/PODSUMOWANIE.md\n', toc(t_all)/60);
 end
@@ -86,6 +83,23 @@ if exist(f9, 'file')
     V = readtable(f9);
     fprintf(fid, '\n## E09. Porównanie modelu Simulink ze skryptem MATLAB\n\nLiczba kroków: %d i %d, największa różnica Tc: %.2e K, największa różnica prądu: %.2e A\n', ...
         V.steps_simulink, V.steps_matlab, V.max_dTc_K, V.max_dI_A);
+end
+G = rd('e10_common_lyapunov');
+fprintf(fid, '\n## E10. Stabilność odporna pętli chłodzenia\n\n| regulator | wspólna funkcja Lapunowa | gwarantowany zanik [1/s] |\n|---|---|---:|\n');
+for k = 1:height(G)
+    fprintf(fid, '| %s | %s | %.2e |\n', G.controller{k}, tern(G.common_P_found(k) == 1, 'istnieje', 'nie znaleziono'), G.guaranteed_decay_1_s(k));
+end
+K = rd('e11_parking_protection');
+fprintf(fid, '\n## E11. Ochrona baterii na postoju\n\n| klimat | strategia | SOH po 10 latach | Tc,max w pracy | miesiące powyżej 40°C |\n|---|---|---:|---:|---:|\n');
+for k = 1:height(K)
+    fprintf(fid, '| %s | %s | %.1f%% | %.1f °C | %d |\n', K.climate{k}, strrep(K.strategy{k}, '_', '-'), K.SOH_10y_pct(k), K.Tc_max_operation_C(k), K.months_above_40C(k));
+end
+Z = rd('e13_service_life');
+fprintf(fid, '\n## E13. Czas do 80%% SOH [lata]\n\n| klimat | STD-100 | STD-90 | LIFE | LIFE-ADAPT | LIFE-PRO |\n|---|---:|---:|---:|---:|---:|\n');
+for kl = {'opole', 'madryt', 'dubaj'}
+    z = Z(strcmp(Z.climate, kl{1}), :);
+    tx = compose('%.1f', z.years_to_80pct); tx(z.beyond_horizon == 1) = {'ponad 25'};
+    fprintf(fid, '| %s | %s |\n', kl{1}, strjoin(tx, ' | '));
 end
 end
 

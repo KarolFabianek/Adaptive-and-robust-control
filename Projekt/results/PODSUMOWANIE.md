@@ -1,4 +1,4 @@
-# Podsumowanie wyników (wygenerowane przez run_all.m, 2026-11-28 11:57, MATLAB R2026b)
+# Podsumowanie wyników (wygenerowane przez run_all.m, 2026-12-18 21:07, MATLAB R2026b)
 
 Testy poprawności: wszystkie zaliczone
 
@@ -32,3 +32,29 @@ Testy poprawności: wszystkie zaliczone
 ## E09. Porównanie modelu Simulink ze skryptem MATLAB
 
 Liczba kroków: 1544 i 1544, największa różnica Tc: 5.02e-07 K, największa różnica prądu: 0.00e+00 A
+
+## E10. Stabilność odporna pętli chłodzenia
+
+| regulator | wspólna funkcja Lapunowa | gwarantowany zanik [1/s] |
+|---|---|---:|
+| PI | istnieje | 1.41e-04 |
+| GS | istnieje | 1.05e-04 |
+
+## E11. Ochrona baterii na postoju
+
+| klimat | strategia | SOH po 10 latach | Tc,max w pracy | miesiące powyżej 40°C |
+|---|---|---:|---:|---:|
+| opole | LIFE-ADAPT | 87.6% | 32.6 °C | 0 |
+| opole | LIFE-PRO | 87.6% | 32.6 °C | 0 |
+| madryt | LIFE-ADAPT | 84.6% | 32.8 °C | 0 |
+| madryt | LIFE-PRO | 84.6% | 32.8 °C | 0 |
+| dubaj | LIFE-ADAPT | 80.8% | 41.5 °C | 30 |
+| dubaj | LIFE-PRO | 81.3% | 33.0 °C | 0 |
+
+## E13. Czas do 80% SOH [lata]
+
+| klimat | STD-100 | STD-90 | LIFE | LIFE-ADAPT | LIFE-PRO |
+|---|---:|---:|---:|---:|---:|
+| opole | 10.8 | 15.4 | 22.7 | 21.6 | 21.6 |
+| madryt | 9.4 | 12.2 | 16.2 | 15.2 | 15.2 |
+| dubaj | 5.2 | 6.2 | 8.7 | 10.7 | 11.3 |

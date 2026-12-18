@@ -56,7 +56,20 @@ switch seg.mode
                 P_extra = P.P_standby;
             end
         end
-    otherwise % postój bez ładowarki, układ uśpiony
+    otherwise % postój bez ładowarki, chłodzenie tylko z energii baterii
+        if cfg.off_guard
+            if st.guard_on
+                st.guard_on = st.Tc_hat > cfg.T_off_max - 1;
+            else
+                st.guard_on = st.Tc_hat > cfg.T_off_max + 1;
+            end
+            if st.guard_on && soc > P.soc_off_min
+                u = 0.5;
+                P_extra = P.P_standby;
+                Q_est = min(Pc.Qcool_max*u, Pc.Gcool*u*max(x(2) - Pc.T_chill, 0));
+                I = -(Pc.P_pump*u^3 + Q_est/Pc.COP + P_extra)/(P.ns*ocv_nmc(Pc, soc));
+            end
+        end
 end
 
 % Straty cieplne estymowane przez regulator (stan ustalony, R0 + R1)

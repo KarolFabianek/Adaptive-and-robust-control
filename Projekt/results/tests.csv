@@ -11,3 +11,6 @@ test,passed,value
 "T10 kalibracja, starzenie kalendarzowe 9% po 10 latach w 25°C",1,"0.0900"
 "T11 powtarzalność, to samo ziarno daje ten sam wynik",1,"SOH(1 rok) = 0.96243"
 "T12 pakiet 96s50p, 175 Ah, 60,48 kWh, 53,76 mOhm",1,""
+"T13 złożenie mechanizmów daje strategię LIFE",1,"SOH(1 rok) = 0.96345"
+"T14 LIFE-PRO w Dubaju, rdzeń w pracy poniżej 40°C",1,"Tc,max = 33.0 °C"
+"T15 energia chłodzenia postojowego pobrana z baterii",1,"różnica mocy 0.0%"

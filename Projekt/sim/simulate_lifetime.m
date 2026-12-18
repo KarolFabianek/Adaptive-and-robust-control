@@ -3,11 +3,12 @@ function [T, info] = simulate_lifetime(P, strategy, climate, opts, Pc)
 %
 %   [T, info] = simulate_lifetime(P, strategy, climate)
 %   [T, info] = simulate_lifetime(P, strategy, climate, opts, Pc)
-%     strategy     'STD_100', 'STD_90', 'LIFE' albo 'LIFE_ADAPT'
+%     strategy     'STD_100', 'STD_90', 'LIFE', 'LIFE_ADAPT' albo 'LIFE_PRO'
 %     climate      'opole', 'madryt' albo 'dubaj'
 %     opts.seed    ziarno szumu pomiaru SOH (domyślnie 1)
 %     opts.dT_amb  przesunięcie temperatury klimatu [K] (domyślnie 0)
 %     opts.years   horyzont [lata] (domyślnie P.years)
+%     opts.mod     funkcja cfg = mod(cfg) zmieniająca strategię (E12)
 %     Pc           parametry modelu znane regulatorom (domyślnie P)
 %
 %   Metoda wieloskalowa: w każdym miesiącu symulowany jest jeden dzień
@@ -25,7 +26,8 @@ if ~isfield(opts, 'dT_amb'), opts.dT_amb = 0; end
 if ~isfield(opts, 'years'), opts.years = P.years; end
 
 C = climate_profile(climate);
-cfg = strategy_config(Pc, strategy);
+if ~isfield(opts, 'mod'), opts.mod = @(c) c; end
+cfg = opts.mod(strategy_config(Pc, strategy));
 rs = RandStream('mt19937ar', 'Seed', opts.seed);
 
 A = aging_init();
@@ -58,7 +60,7 @@ for m = 1:n_m
     SOH_meas = A.SOH + P.sigma_soh_meas*randn(rs);
     [sup, lam] = soh_supervisor(Pc, sup, SOH_meas, t_y);
     if cfg.adaptive
-        cfg = apply_lambda(Pc, cfg, lam);
+        cfg = opts.mod(apply_lambda(Pc, cfg, lam));
     end
     st.SOH = A.SOH;
     st.SOH_hat = sup.soh_hat;

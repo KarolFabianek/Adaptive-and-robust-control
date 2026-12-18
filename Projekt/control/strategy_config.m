@@ -17,6 +17,8 @@ function cfg = strategy_config(P, name, lambda)
 %                 kończone przed wyjazdem, chłodzenie auta podłączonego
 %                 do ładowarki, stały poziom ochrony lambda
 %     LIFE_ADAPT  LIFE z pętlą SOH, która zmienia lambda
+%     LIFE_PRO    LIFE_ADAPT z chłodzeniem postojowym z energii baterii,
+%                 gdy auto stoi bez ładowarki
 %
 %   lambda od 0 do 1: 0 to największy komfort, 1 to największa ochrona baterii.
 
@@ -25,7 +27,7 @@ if nargin < 3, lambda = P.lambda0; end
 cfg = struct('name', name, 'cool_mode', 2, 'cc_u', 0, 'ff', 0, 'derate', 0, ...
     'std_table', 0, 'taper', 1, 'plating', 0, 'precond', 0, ...
     'I_cap', P.I_dc_max, 'Vmax', P.V_max_cell, 'soc_ac', 0.9, 'jit', 0, ...
-    'park_guard', 0, 'T_park_max', 99, 'Tref_drive', 99, 'adaptive', 0, ...
+    'park_guard', 0, 'off_guard', 0, 'T_off_max', 99, 'T_park_max', 99, 'Tref_drive', 99, 'adaptive', 0, ...
     'lambda', NaN);
 
 switch name
@@ -41,10 +43,13 @@ switch name
         cfg.cool_mode = 2; cfg.derate = 1; cfg.std_table = 1;
         cfg.Tref_drive = 35;
         if strcmp(name, 'STD_100'), cfg.soc_ac = 1.0; else, cfg.soc_ac = 0.9; end
-    case {'LIFE', 'LIFE_ADAPT'}
+    case {'LIFE', 'LIFE_ADAPT', 'LIFE_PRO'}
         cfg.cool_mode = 3; cfg.ff = 1; cfg.derate = 1; cfg.taper = 0;
         cfg.plating = 1; cfg.precond = 1; cfg.jit = 1; cfg.park_guard = 1;
-        cfg.adaptive = double(strcmp(name, 'LIFE_ADAPT'));
+        cfg.adaptive = double(~strcmp(name, 'LIFE'));
+        if strcmp(name, 'LIFE_PRO')
+            cfg.off_guard = 1; cfg.T_off_max = P.T_off_max;
+        end
         cfg = apply_lambda(P, cfg, lambda);
     otherwise
         error('strategy_config:unknown', 'Nieznana strategia: %s', name);

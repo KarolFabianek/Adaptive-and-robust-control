@@ -87,6 +87,23 @@ res(end+1,:) = {'T11 powtarzalność, to samo ziarno daje ten sam wynik', i1.SOH
 okp = abs(P.Q_pack_Ah - 175) < 1e-9 && abs(P.E_pack_kWh - 60.48) < 1e-9 && abs(P.Rn_pack - 0.05376) < 1e-12;
 res(end+1,:) = {'T12 pakiet 96s50p, 175 Ah, 60,48 kWh, 53,76 mOhm', okp, ''};
 
+%% T13: ostatni etap badania wkładu mechanizmów odtwarza strategię LIFE
+L = strategy_config(P, 'LIFE');
+q = struct('years', 1, 'mod', @(c) setfield(setfield(L, 'name', c.name), 'adaptive', 0));
+[~, i1] = simulate_lifetime(P, 'STD_100', 'madryt', q);
+[~, i2] = simulate_lifetime(P, 'LIFE', 'madryt', struct('years', 1));
+res(end+1,:) = {'T13 złożenie mechanizmów daje strategię LIFE', i1.SOH_10y == i2.SOH_10y, sprintf('SOH(1 rok) = %.5f', i2.SOH_10y)};
+
+%% T14: LIFE_PRO utrzymuje rdzeń poniżej 40°C przez cały rok w Dubaju
+[~, i1] = simulate_lifetime(P, 'LIFE_PRO', 'dubaj', struct('years', 1));
+res(end+1,:) = {'T14 LIFE-PRO w Dubaju, rdzeń w pracy poniżej 40°C', i1.Tc_max_active < P.T_lim, sprintf('Tc,max = %.1f °C', i1.Tc_max_active)};
+
+%% T15: chłodzenie postojowe pobiera energię z baterii
+st = init_state(40, 0.6, 1);
+[st, rec] = bms_step(P, P, strategy_config(P, 'LIFE_PRO'), st, struct('mode', 4), 42, 60);
+e = abs(-rec(1)*P.ns*ocv_nmc(P, 0.6) - rec(9))/rec(9);
+res(end+1,:) = {'T15 energia chłodzenia postojowego pobrana z baterii', rec(1) < 0 && st.x(3) < 0.6 && e < 0.05, sprintf('różnica mocy %.1f%%', 100*e)};
+
 ok = all(cell2mat(res(:,2)));
 for k = 1:size(res, 1)
     if res{k,2}, tag = '[OK]  '; else, tag = '[BŁĄD]'; end

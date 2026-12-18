@@ -56,6 +56,8 @@ P.Qheat_max = 5000;     % [Z] moc grzałki PTC w obiegu cieczy [W]
 P.T_heat_fluid = 45;    % [Z] największa temperatura cieczy grzewczej [°C]
 P.eta_heat = 0.95;      % [Z] sprawność grzałki [-]
 P.P_standby = 100;      % [Z] pobór BMS i pompy w czuwaniu na postoju [W]
+P.T_off_max = 32;       % [Z] próg chłodzenia postojowego z baterii (LIFE_PRO) [°C]
+P.soc_off_min = 0.30;   % [Z] najmniejszy SOC, przy którym bateria zasila chłodzenie na postoju
 
 %% Regulator temperatury PI i gain scheduling (z wykładu)
 P.Kp      = 0.0725;     % [W] wzmocnienie proporcjonalne dla rho0 = 17 K [1/K]
