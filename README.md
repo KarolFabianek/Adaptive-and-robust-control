@@ -44,7 +44,7 @@ flowchart LR
 
 ![Prąd ładowania bez litowania](Projekt/figures/e01_plating_map.png)
 
-**Bateria przegrzewa się na parkingu, nie przy ładowarce.** W Dubaju rdzeń przekraczał 40°C w 30 ze 120 miesięcy, zawsze po postoju bez ładowarki. Chłodzenie z baterii zużywa około 1 p.p. SOC dziennie i utrzymuje rdzeń poniżej 33°C.
+**Bateria przegrzewa się na parkingu, nie przy ładowarce.** W Dubaju rdzeń przekraczał 40°C w 30 ze 120 miesięcy, zawsze po postoju bez ładowarki. Chłodzenie z baterii zużywa około 1 p.p. SOC dziennie i utrzymuje rdzeń do 33°C.
 
 ![Ochrona na postoju](Projekt/figures/e11_parking_protection.png)
 
