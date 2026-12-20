@@ -519,6 +519,7 @@ Losowane są sprawność po awarii (od 0,05 do 0,65), chwila awarii, temperatura
 Projekt/
 ├── start_here.m              menu
 ├── run_all.m                 testy, E01–E15, results/PODSUMOWANIE.md
+├── URUCHOM.bat               otwiera MATLAB i przewodnik
 ├── przewodnik.m              cały projekt krok po kroku
 ├── panel.m                   interaktywny panel
 ├── bms_setup.m               ścieżki

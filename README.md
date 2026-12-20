@@ -68,6 +68,8 @@ flowchart LR
 
 MATLAB R2026b bez dodatkowych toolboxów. Simulink tylko do modelu blokowego.
 
+W Windows wystarczy dwukrotnie kliknąć `Projekt/URUCHOM.bat`. Otwiera MATLAB i przewodnik po projekcie. Polecenia w oknie Command Window MATLAB-a:
+
 ```matlab
 cd Projekt
 przewodnik     % cały projekt krok po kroku, z wyjaśnieniami, około 10 min
