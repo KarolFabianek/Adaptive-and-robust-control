@@ -1,5 +1,5 @@
 function run_all(opts)
-%RUN_ALL  Uruchamia cały projekt: testy, eksperymenty E01 do E14 i podsumowanie.
+%RUN_ALL  Uruchamia cały projekt: testy, eksperymenty E01 do E15 i podsumowanie.
 %
 if nargin < 1, opts = struct(); end
 if ~isfield(opts, 'quick'), opts.quick = 0; end
@@ -41,6 +41,7 @@ t = tic; exp11_parking_protection();  czas('E11', t);
 t = tic; exp12_ablation();            czas('E12', t);
 t = tic; exp13_service_life();        czas('E13', t);
 t = tic; exp14_sensitivity();         czas('E14', t);
+t = tic; exp15_fault_tolerance();     czas('E15', t);
 make_overview();
 write_summary(root, ok);
 fprintf('\nGotowe w %.1f min. Podsumowanie: results/PODSUMOWANIE.md\n', toc(t_all)/60);
@@ -101,6 +102,13 @@ for kl = {'opole', 'madryt', 'dubaj'}
     tx = compose('%.1f', z.years_to_80pct); tx(z.beyond_horizon == 1) = {'ponad 25'};
     fprintf(fid, '| %s | %s |\n', kl{1}, strjoin(tx, ' | '));
 end
+F = rd('e15_random_faults'); D = rd('e15_diagnosis');
+fprintf(fid, '\n## E15. Awaria chłodzenia, %d losowych przypadków\n\n| układ | średnia Tc,max | najwyższa Tc,max | powyżej 40°C | mediana czasu | najdłuższy czas |\n|---|---:|---:|---:|---:|---:|\n', D.N);
+for k = 1:height(F)
+    fprintf(fid, '| %s | %.1f °C | %.1f °C | %.0f%% | %.1f min | %.1f min |\n', strrep(F.controller{k}, '_', '-'), F.Tc_max_mean_C(k), F.Tc_max_worst_C(k), ...
+        F.share_above_40C_pct(k), F.t_charge_median_min(k), F.t_charge_worst_min(k));
+end
+fprintf(fid, '\nWykryte awarie: %.0f%%, mediana czasu wykrycia: %.0f s, fałszywe alarmy w sprawnych pakietach: %.1f%%\n', D.detected_pct, D.t_detect_median_s, D.false_alarm_healthy_pct);
 end
 
 function czas(nazwa, t)

@@ -52,6 +52,10 @@ flowchart LR
 
 ![Stabilność odporna](Projekt/figures/e10_robust_stability.png)
 
+**Sterownik sam wykrywa awarię chłodzenia.** Pompa traci 80% sprawności w piątej minucie ładowania. Estymator RLS zauważa to po 60 s z bilansu ciepła, bez dodatkowego czujnika, i dobiera prąd tak, aby rdzeń nie przekroczył 36°C. W 200 losowych awariach najwyższa temperatura wyniosła 36,2°C, z regulatorem ślizgowym 39,5°C, a bez nadzoru 47,6°C. Ceną jest dłuższe ładowanie.
+
+![Awaria chłodzenia](Projekt/figures/e15_fault_tolerance.png)
+
 **Sprzężenie od zmierzonego SOH kompensuje błędy modelu.** Spośród 50 pakietów o losowych parametrach wymaganie spełnia 72% z typowym BMS i 96% z pętlą adaptacyjną.
 
 ![Monte Carlo](Projekt/figures/e06_monte_carlo_madryt.png)
@@ -66,9 +70,10 @@ MATLAB R2026b bez dodatkowych toolboxów. Simulink tylko do modelu blokowego.
 
 ```matlab
 cd Projekt
-start_here     % menu
+przewodnik     % cały projekt krok po kroku, z wyjaśnieniami, około 10 min
+start_here     % menu pojedynczych eksperymentów
 panel          % interaktywny panel
-run_all        % testy i wszystkie eksperymenty
+run_all        % testy i wszystkie eksperymenty, około 45 min
 ```
 
 ![Panel](Projekt/figures/panel.png)
@@ -84,6 +89,7 @@ run_all        % testy i wszystkie eksperymenty
 | E05 | 10 lat eksploatacji w 3 klimatach | E12 | wkład kolejnych mechanizmów |
 | E06 | Monte Carlo, odporność na niepewność | E13 | czas do 80% SOH i koszt |
 | E07 | identyfikacja parametrów metodą RLS | E14 | wrażliwość na parametry i użytkowanie |
+| | | E15 | awaria chłodzenia, sterowanie odporne i adaptacyjne |
 
 Wszystkie liczby: [PODSUMOWANIE.md](Projekt/results/PODSUMOWANIE.md). Równania i metodyka: [DOKUMENTACJA.md](Projekt/docs/DOKUMENTACJA.md). Ćwiczenia: [LABORATORIUM.md](LABORATORIUM.md). Wykład: [PDF](Prezentacja/BTMS_WYKLAD_FABIANEK_FORTUNA.pdf), [PPTX](Prezentacja/BTMS_WYKLAD_FABIANEK_FORTUNA.pptx).
 

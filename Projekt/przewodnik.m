@@ -1,0 +1,257 @@
+function przewodnik(start, tryb)
+%PRZEWODNIK  Cały projekt krok po kroku: wyjaśnienie, obliczenia na żywo, wykres i wniosek.
+%
+%   przewodnik              10 rozdziałów, Enter przechodzi dalej, q kończy
+%   przewodnik(7)           start od rozdziału 7
+%   przewodnik(1, 'auto')   bez zatrzymywania
+if nargin < 1, start = 1; end
+if nargin < 2, tryb = ''; end
+root = bms_setup();
+P = bms_params();
+S = plot_style();
+rozdz = {@r_obiekt, @r_anoda, @r_starzenie, @r_gs, @r_ladowanie, @r_rls, @r_stabilnosc, @r_awaria, @r_lata, @r_odpornosc};
+for k = start:numel(rozdz)
+    fprintf('\n%s\n', repmat('=', 1, 88));
+    rozdz{k}(P, S, k, root);
+    drawnow;
+    if strcmp(tryb, 'auto') || k == numel(rozdz), continue, end
+    if strcmpi(strtrim(input('\n  Enter: dalej, q: koniec  ', 's')), 'q'), return, end
+end
+fprintf('\n  Dalej: panel (własne warunki), start_here (pojedyncze eksperymenty), run_all (całość).\n\n');
+end
+
+%% 1
+function r_obiekt(P, S, k, ~)
+opis(k, 'Obiekt: co nagrzewa baterię', { ...
+    'Pakiet 96s50p ma 4800 ogniw, 60,5 kWh i rezystancję 53,8 mOhm. Straty rosną z kwadratem prądu.'
+    'Czujnik mierzy powierzchnię Ts. Rdzeń Tc jest cieplejszy, więc sterownik go estymuje.'
+    'Cc dTc/dt = I^2 R - Gcs (Tc - Ts)'
+    'Cs dTs/dt = Gcs (Tc - Ts) - Gamb (Ts - Ta) - Qchl'});
+I = 0:5:300; [R0, R1] = cell_resistance(P, 25, 0.5, 1); R = P.ns*(R0 + R1)/P.np;
+x = [25; 25; 0.2; 0]; n = 1200; X = zeros(n, 2);
+for i = 1:n
+    x = pack_step(P, x, 300, 0, 25, 1, 1); X(i, :) = x(1:2)';
+end
+okno(k, 'Obiekt');
+nexttile; plot(I, I.^2*R/1000, 'Color', S.red); yline(P.Qcool_max/1000, '--', 'moc chłodzenia 6,5 kW', 'Color', S.blue);
+ylim([0 8]); xlabel('Prąd pakietu [A]'); ylabel('Straty [kW]'); title('Straty cieplne przy 25°C');
+nexttile; plot((1:n)/60, X); yline(P.T_lim, '--', '40°C', 'Color', S.red);
+xlabel('Czas [min]'); ylabel('Temperatura [°C]'); legend('rdzeń T_c', 'powierzchnia T_s', 'Location', 'northwest');
+title('Ładowanie 300 A bez chłodzenia');
+t40 = find(X(:, 1) > P.T_lim, 1)/60;
+wniosek(sprintf('Przy 300 A powstaje %.1f kW ciepła. Bez chłodzenia rdzeń przekracza 40°C po %.1f min.', 300^2*R/1000, t40));
+end
+
+%% 2
+function r_anoda(P, S, k, ~)
+opis(k, 'Anoda: dlaczego zimą nie wolno ładować szybko', { ...
+    'Potencjał anody phi = U_an(SOC) - I R_an(T). Poniżej 0 V na graficie osadza się metaliczny lit.'
+    'R_an rośnie w niskiej temperaturze (prawo Arrheniusa), więc bezpieczny prąd maleje.'
+    'Typowy BMS korzysta ze stałej tablicy. Tutaj limit wynika z modelu i uwzględnia też starzenie.'});
+T = -10:1:40; C = zeros(size(T)); s80 = 0.8;
+for i = 1:numel(T)
+    [~, ~, Ra] = cell_resistance(P, T(i), s80, 1);
+    C(i) = (anode_ocp(P, s80) - P.phi_margin)/Ra/P.Q_cell_Ah;
+end
+soc = linspace(0.05, 1, 100);
+okno(k, 'Anoda');
+nexttile; plot(100*soc, 1000*arrayfun(@(s) anode_ocp(P, s), soc), 'Color', S.orange); yline(0, '--', 'osadzanie litu', 'Color', S.red);
+ylim([-20 300]); xlabel('SOC [%]'); ylabel('Potencjał anody [mV]'); title('Anoda pracuje blisko potencjału litu');
+nexttile; plot(T, C, 'Color', S.blue); hold on; plot(P.std_T, P.std_C, '--', 'Color', S.grey);
+xlim([-10 40]); ylim([0 3.5]); xlabel('Temperatura rdzenia [°C]'); ylabel('Prąd [C]');
+legend('limit z modelu anody, SOC 80%', 'tablica typowego BMS', 'Location', 'northwest'); title('Bezpieczny prąd ładowania');
+wniosek(sprintf('Bezpieczny prąd przy SOC 80%%: %.2fC w 0°C i %.2fC w 25°C. Podgrzanie baterii jest warunkiem szybkiego ładowania.', ...
+    C(T == 0), C(T == 25)));
+end
+
+%% 3
+function r_starzenie(P, S, k, ~)
+opis(k, 'Starzenie: co zużywa baterię', { ...
+    'Utrata pojemności ma trzy składniki: kalendarzowy, cykliczny i litowanie.'
+    'Kalendarzowy rośnie z temperaturą i SOC także na postoju: Q = k t^0,75, Ea = 55 kJ/mol.'
+    'Auto stoi ponad 90% czasu, dlatego o trwałości decyduje głównie postój.'});
+T = 10:1:45; soc = [0.5 0.8 1.0]; Q = zeros(numel(T), 3);
+for i = 1:numel(T)
+    for j = 1:3
+        s = aging_stress(P, T(i), soc(j), 0, 0, 86400);
+        Q(i, j) = 100*P.k_cal*(3650*s(1))^P.z_cal;
+    end
+end
+okno(k, 'Starzenie', 1);
+nexttile; plot(T, Q); yline(20, '--', 'koniec życia, 80% SOH', 'Color', S.red, 'LabelHorizontalAlignment', 'left');
+xlabel('Temperatura postoju [°C]'); ylabel('Utrata pojemności po 10 latach [%]'); ylim([0 60]);
+legend('SOC 50%', 'SOC 80%', 'SOC 100%', 'Location', 'northwest'); title('Dziesięć lat samego postoju');
+wniosek(sprintf('Postój w 35°C zabiera %.0f%% pojemności przy SOC 100%% i %.0f%% przy SOC 50%%.', Q(T == 35, 3), Q(T == 35, 1)));
+end
+
+%% 4
+function r_gs(P, S, k, ~)
+opis(k, 'Gain scheduling: regulator zmienia nastawy z punktem pracy', { ...
+    'Odbiór ciepła to Gcool u (Ts - Tchill). Gdy powierzchnia stygnie, wzmocnienie obiektu maleje.'
+    'Stały regulator PI zwalnia. Harmonogram mnoży nastawy przez k = 17 K/(Ts - Tchill), od 1 do 3.'
+    'To adaptacja w torze otwartym: zmiana jest znana z fizyki, więc nie trzeba jej estymować.'});
+rho = 3:0.25:20; kk = zeros(size(rho));
+for i = 1:numel(rho), [~, ~, kk(i)] = gs_gains(P, P.T_chill + rho(i), 1); end
+okno(k, 'Gain scheduling');
+nexttile; plot(rho, kk, 'Color', S.green); ylim([0 3.5]);
+xlabel('\rho = T_s - T_{chill} [K]'); ylabel('Mnożnik nastaw k'); title('Harmonogram nastaw');
+nexttile; hold on
+Tm = zeros(1, 2); n = {'PI', 'GS'};
+for j = 1:2
+    [r, L] = simulate_session(P, strategy_config(P, n{j}), struct('Ta', 25, 'drive_s', 0));
+    plot(L.t/60, L.Tc, 'Color', S.col(n{j}), 'DisplayName', n{j}); Tm(j) = r.Tc_max;
+end
+xlabel('Czas [min]'); ylabel('T_c [°C]'); legend('Location', 'southeast'); title('Szybkie ładowanie przy 25°C');
+wniosek(sprintf('Ten sam czas ładowania, rdzeń chłodniejszy o %.2f K.', Tm(1) - Tm(2)));
+end
+
+%% 5
+function r_ladowanie(P, S, k, ~)
+opis(k, 'Szybkie ładowanie zimą: typowy BMS i strategia LIFE', { ...
+    'Otoczenie 0°C, 15 minut jazdy do ładowarki, ładowanie od 20 do 80%.'
+    'STD-90 ładuje zimną baterię według tablicy. LIFE podgrzewa ją w drodze do 22°C.'
+    'Prąd jest najmniejszym z sześciu limitów: ładowarka, profil, temperatura, tablica, anoda, napięcie.'});
+n = {'STD_90', 'LIFE'}; r = cell(1, 2); L = r;
+for j = 1:2
+    [r{j}, L{j}] = simulate_session(P, strategy_config(P, n{j}), struct('Ta', 0, 'soc_plug', 0.2));
+end
+okno(k, 'Szybkie ładowanie');
+nexttile; hold on
+for j = 1:2, plot(L{j}.t/60, L{j}.Tc, 'Color', S.col(n{j}), 'DisplayName', S.short(n{j})); end
+xline(0, ':', 'HandleVisibility', 'off'); xlabel('Czas od podłączenia [min]'); ylabel('T_c [°C]'); legend('Location', 'southeast'); title('Temperatura rdzenia');
+nexttile; hold on
+for j = 1:2, q = L{j}.t > 0; plot(L{j}.t(q)/60, L{j}.I(q), 'Color', S.col(n{j})); end
+xlabel('Czas od podłączenia [min]'); ylabel('Prąd [A]'); title('Prąd ładowania');
+wniosek(sprintf('Czas %.1f min zamiast %.1f min. Podgrzewanie kosztuje %.2f kWh i eliminuje litowanie.', ...
+    r{2}.t_charge_min, r{1}.t_charge_min, r{2}.E_TM_precond_kWh));
+end
+
+%% 6
+function r_rls(P, S, k, ~)
+opis(k, 'Identyfikacja RLS: sterownik uczy się parametrów ogniwa', { ...
+    'Model y(k) = a y(k-1) + b0 I(k) + b1 I(k-1), rezystancja R0 = b0.'
+    'W 10. minucie rezystancja rośnie skokowo o 30%. Estymator nie zna tej chwili.'
+    'Współczynnik zapominania 0,995 oznacza pamięć około 200 s. Bez zapominania zmiana znika w średniej.'});
+rs = RandStream('mt19937ar', 'Seed', 4); N = 1500; I = repelem(-4 + 6*rand(rs, 50, 1), 30);
+a = exp(-1/P.tau1); V = 0; y = zeros(N, 1); R0 = P.R0_ref*(1 + 0.3*((1:N)' > 600));
+for i = 1:N
+    y(i) = V + R0(i)*I(i) + 1e-3*randn(rs);
+    V = V*a + P.R1_ref*(R0(i)/P.R0_ref)*(1 - a)*I(i);
+end
+lam = [0.995 1]; E = nan(N, 2);
+for j = 1:2
+    th = [0.9; 0.02; -0.01]; Pc = 1e3*eye(3);
+    for i = 2:N
+        f = [y(i-1); I(i); I(i-1)]; K = Pc*f/(lam(j) + f'*Pc*f);
+        th = th + K*(y(i) - f'*th); Pc = (Pc - K*f'*Pc)/lam(j); E(i, j) = th(2);
+    end
+end
+okno(k, 'RLS', 1);
+nexttile; plot((1:N)/60, 1e3*R0, 'k'); hold on
+plot((1:N)/60, 1e3*E(:, 1), 'Color', S.blue); plot((1:N)/60, 1e3*E(:, 2), '--', 'Color', S.orange);
+ylim([10 30]); xlabel('Czas [min]'); ylabel('R_0 [m\Omega]'); title('Estymata rezystancji omowej');
+legend('wartość rzeczywista', 'RLS, zapominanie 0,995', 'RLS bez zapominania', 'Location', 'northwest');
+m = 1e3*mean(E(end-100:end, :));
+wniosek(sprintf('Wartość rzeczywista %.1f mOhm. Z zapominaniem %.1f, bez zapominania %.1f mOhm.', 1e3*R0(end), m));
+end
+
+%% 7
+function r_stabilnosc(~, ~, k, root)
+opis(k, 'Stabilność odporna: jeden dowód dla wszystkich wariantów', { ...
+    'Stabilność w każdym punkcie pracy osobno nie wystarcza, gdy punkt pracy szybko się zmienia.'
+    'Szukamy jednej macierzy P > 0, dla której A''P + PA + 2 alfa P < 0 w każdym wariancie.'
+    'Warianty: rho od 4 do 20 K, przewodności +/-20%, pojemności cieplne +/-10%. Model liniowy, siatka punktów.'
+    'Wynik zapisany. Obliczenia od nowa: exp10_robust_stability.'});
+G = readtable(fullfile(root, 'results', 'e10_common_lyapunov.csv'));
+M = readtable(fullfile(root, 'results', 'e10_robust_margins.csv'));
+obraz(k, root, 'e10_robust_stability');
+wniosek(sprintf('Wspólna funkcja Lapunowa istnieje dla %d wariantów. Pętla znosi co najmniej %.1f min opóźnienia.', ...
+    G.grid_matrices(2), min(M.GS_delay_worst_min)));
+end
+
+%% 8
+function r_awaria(P, S, k, ~)
+opis(k, 'Awaria chłodzenia: sterowanie odporne i adaptacyjne', { ...
+    'W 5. minucie ładowania sprawność chłodzenia spada do 20%. Sterownik o tym nie wie.'
+    'SMC (odporny) reaguje szybko i silnie na każde odchylenie, ale nie szuka przyczyny.'
+    'ADAPT estymuje sprawność z bilansu ciepła metodą RLS, zgłasza alarm i od razu dobiera prąd.'});
+c = {'GS', 'GS_SAFE', 'SMC', 'ADAPT'}; nm = {'GS bez nadzoru', 'GS-SAFE', 'SMC', 'ADAPT'}; cl = {S.red, S.orange, S.blue, S.green};
+okno(k, 'Awaria chłodzenia'); r = cell(1, 4);
+a1 = nexttile; hold on; a2 = nexttile; hold on
+for j = 1:4
+    [r{j}, L] = simulate_fault(P, P, c{j}, struct('theta', 0.2)); L = L(1:end-1, :);
+    plot(a1, L(:, 1)/60, L(:, 4), 'Color', cl{j}, 'DisplayName', nm{j});
+    plot(a2, L(:, 1)/60, L(:, 2), 'Color', cl{j});
+end
+yline(a1, P.T_lim, '--', '40°C', 'Color', S.red, 'HandleVisibility', 'off'); legend(a1, 'Location', 'northwest');
+xline(a1, 5, ':', 'HandleVisibility', 'off'); xline(a2, 5, ':'); ylim(a1, [28 48]); ylim(a2, [0 320]);
+xlabel(a1, 'Czas [min]'); ylabel(a1, 'T_c [°C]'); title(a1, 'Temperatura rdzenia');
+xlabel(a2, 'Czas [min]'); ylabel(a2, 'Prąd [A]'); title(a2, 'Prąd ładowania');
+wniosek(sprintf('GS osiąga %.1f°C, SMC %.1f°C, ADAPT %.1f°C. Alarm po %d s, ładowanie ADAPT dłuższe o %.1f min niż SMC.', ...
+    r{1}.Tc_max, r{3}.Tc_max, r{4}.Tc_max, round(r{4}.t_detect_s), r{4}.t_min - r{3}.t_min));
+end
+
+%% 9
+function r_lata(P, S, k, ~)
+opis(k, 'Dziesięć lat w Dubaju: pętla stanu zdrowia', { ...
+    'Raz w miesiącu sterownik mierzy pojemność i porównuje ją z planem, który kończy się na 82%.'
+    'Regulator PI ustala poziom ochrony lambda od 0 do 1. Lambda zmienia SOC, prąd i progi chłodzenia.'
+    'Obliczenia 3 x 120 miesięcy trwają kilkanaście sekund.'});
+n = {'STD_100', 'LIFE', 'LIFE_PRO'}; SOH = zeros(1, 3); M = cell(1, 3);
+for j = 1:3
+    [M{j}, i] = simulate_lifetime(P, n{j}, 'dubaj'); SOH(j) = 100*i.SOH_10y;
+    fprintf('  %-9s SOH po 10 latach: %s%%\n', S.short(n{j}), strrep(sprintf('%.1f', SOH(j)), '.', ','));
+end
+okno(k, 'Dziesięć lat');
+nexttile; hold on
+for j = 1:3, plot([0; M{j}.t_years], 100*[1; M{j}.SOH], 'Color', S.col(n{j}), 'DisplayName', S.short(n{j})); end
+t = linspace(0, 10, 100)'; plot(t, 100*soh_reference(P, t), ':', 'Color', S.navy, 'DisplayName', 'plan');
+yline(80, '--', 'Color', S.red, 'HandleVisibility', 'off');
+xlabel('Lata'); ylabel('SOH [%]'); legend('Location', 'southwest'); title('Stan zdrowia baterii');
+nexttile; plot(M{3}.t_years, M{3}.lambda, 'Color', S.purple); ylim([0 1.05]);
+xlabel('Lata'); ylabel('\lambda'); title('Poziom ochrony, LIFE-PRO');
+wniosek(sprintf('Typowy BMS kończy z %.1f%%, LIFE-PRO z %.1f%%. Wymaganie 80%% jest spełnione.', SOH(1), SOH(3)));
+end
+
+%% 10
+function r_odpornosc(~, ~, k, root)
+opis(k, 'Odporność: co jeśli model starzenia się myli', { ...
+    'Losujemy 50 pakietów: starzenie, rezystancje, chłodzenie, klimat i kształt degradacji.'
+    'Sterownik zna tylko wartości nominalne.'
+    'Wynik zapisany. Obliczenia od nowa: exp06_monte_carlo(50), około 30 min.'});
+T = readtable(fullfile(root, 'results', 'e06_monte_carlo_stats_madryt.csv'), 'TextType', 'string');
+obraz(k, root, 'e06_monte_carlo_madryt');
+wniosek(sprintf('Wymaganie 80%% spełnia %.0f%% pakietów z typowym BMS i %.0f%% z pętlą stanu zdrowia.', ...
+    T.P_meet_80_pct(T.strategy == "STD_90"), T.P_meet_80_pct(T.strategy == "LIFE_ADAPT")));
+end
+
+%% Funkcje pomocnicze
+function opis(k, tytul, linie)
+fprintf('  %d/10  %s\n\n', k, tytul);
+fprintf('  %s\n', linie{:});
+fprintf('\n');
+end
+
+function wniosek(s)
+fprintf('  Wniosek: %s\n', regexprep(s, '(\d)\.(\d)', '$1,$2'));
+end
+
+function okno(k, nazwa, n)
+if nargin < 3, n = 2; end
+figure('Name', sprintf('%d. %s', k, nazwa), 'NumberTitle', 'off', 'Position', [80 120 560*n + 80 430]);
+jasny();
+tiledlayout(1, n, 'TileSpacing', 'compact', 'Padding', 'compact');
+end
+
+function obraz(k, root, plik)
+A = imread(fullfile(root, 'figures', [plik '.png']));
+figure('Name', sprintf('%d. %s', k, plik), 'NumberTitle', 'off', 'Position', [80 120 1200 round(1200*size(A, 1)/size(A, 2))]);
+axes('Position', [0 0 1 1]); image(A); axis image off
+end
+
+function jasny()
+try
+    theme(gcf, 'light');
+catch
+end
+end

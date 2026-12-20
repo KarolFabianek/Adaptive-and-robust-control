@@ -104,6 +104,19 @@ st = init_state(40, 0.6, 1);
 e = abs(-rec(1)*P.ns*ocv_nmc(P, 0.6) - rec(9))/rec(9);
 res(end+1,:) = {'T15 energia chłodzenia postojowego pobrana z baterii', rec(1) < 0 && st.x(3) < 0.6 && e < 0.05, sprintf('różnica mocy %.1f%%', 100*e)};
 
+%% T16: estymata sprawności chłodzenia po awarii
+[r, ~] = simulate_fault(P, P, 'ADAPT', struct('theta', 0.4));
+res(end+1,:) = {'T16 RLS, sprawność chłodzenia po awarii z błędem poniżej 0,05', abs(r.theta_hat - 0.4) < 0.05, sprintf('%.3f', r.theta_hat)};
+
+%% T17: układ adaptacyjny utrzymuje temperaturę mimo awarii
+[r, ~] = simulate_fault(P, P, 'ADAPT', struct('theta', 0.1));
+res(end+1,:) = {'T17 awaria 90% chłodzenia, ADAPT utrzymuje rdzeń do 36,5°C', r.Tc_max <= 36.5, sprintf('Tc,max = %.1f °C', r.Tc_max)};
+
+%% T18: sprawny układ nie wywołuje alarmu i nie wydłuża ładowania
+[r, ~] = simulate_fault(P, P, 'ADAPT', struct('theta', 1));
+[q, ~] = simulate_fault(P, P, 'GS_SAFE', struct('theta', 1));
+res(end+1,:) = {'T18 bez awarii brak alarmu i ten sam czas ładowania', isnan(r.t_detect_s) && r.t_min == q.t_min, sprintf('%.1f min', r.t_min)};
+
 ok = all(cell2mat(res(:,2)));
 for k = 1:size(res, 1)
     if res{k,2}, tag = '[OK]  '; else, tag = '[BŁĄD]'; end

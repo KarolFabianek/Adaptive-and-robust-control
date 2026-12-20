@@ -433,6 +433,50 @@ Jeden parametr obiektu albo sposobu użytkowania zmienia się przy niezmienionym
 
 ![Wrażliwość](../figures/e14_sensitivity.png)
 
+### E15. Awaria układu chłodzenia
+
+Podczas szybkiego ładowania przy 35°C sprawność chłodzenia θ spada skokowo, na przykład przez awarię pompy. Sterownik zna tylko model nominalny (θ = 1). Pomiar $T_s$ zawiera szum o odchyleniu 0,05 K.
+
+| Układ | Zasada |
+|---|---|
+| GS | gain scheduling bez nadzoru prądu |
+| GS-SAFE | GS ze sprzężeniem w przód, prąd maleje od 36,5°C |
+| SMC | regulator ślizgowy zamiast GS, ten sam nadzór prądu |
+| ADAPT | GS-SAFE z estymacją θ, nastawami dzielonymi przez $\hat\theta$ i prądem dobranym do sprawności |
+
+**Regulator ślizgowy.** Powierzchnia ślizgowa $s = T_s - (T_{ref} - \dot Q_{gen}/G_{cs})$, sterowanie
+
+$$u = u_{eq} + K\,\mathrm{sat}(s/\varphi), \qquad K = 1,\ \varphi = 0{,}8\ \mathrm{K}.$$
+
+Człon $u_{eq}$ wynika z modelu nominalnego. Spadek sprawności do θ jest skompensowany, gdy $K > (1/\theta - 1)u_{eq}$, o ile u nie osiąga 1. Warstwa graniczna φ usuwa drgania sterowania.
+
+**Estymacja sprawności.** Bilans powierzchni całkowany w oknie 10 s daje regresję $y = \theta\,\varphi_k$:
+
+$$\varphi_k = \int \dot Q_{nom}(u, T_s)\,dt, \qquad y = \int \left[G_{cs}(\hat T_c - T_s) - G_{amb}(T_s - T_a)\right]dt - C_s\,\Delta T_s.$$
+
+Estymator RLS ma współczynnik zapominania 0,9. Alarm pojawia się, gdy $\hat\theta < 0{,}7$ w trzech kolejnych oknach.
+
+**Dobór prądu.** Ciepło może odebrać chłodzenie albo pojemność cieplna pakietu do końca ładowania. Z czasu $t = \Delta SOC\,Q/I$ wynika równanie kwadratowe
+
+$$I^2R = \dot Q_s(\hat\theta) + \frac{C\,(T_{max} - T_c)}{\Delta SOC\,Q}\,I, \qquad T_{max} = 36\ ^\circ\mathrm{C}.$$
+
+| 200 losowych awarii | GS | GS-SAFE | SMC | ADAPT |
+|---|---:|---:|---:|---:|
+| średnia Tc,max | 39,2°C | 36,5°C | 35,3°C | 34,7°C |
+| najwyższa Tc,max | 47,6°C | 39,6°C | 39,5°C | 36,2°C |
+| przypadki powyżej 40°C | 34% | 0% | 0% | 0% |
+| mediana czasu ładowania | 22,7 min | 22,7 min | 22,7 min | 23,4 min |
+| najdłuższe ładowanie | 22,7 min | 36,2 min | 34,2 min | 49,2 min |
+
+Losowane są sprawność po awarii (od 0,05 do 0,65), chwila awarii, temperatura otoczenia (od 15 do 40°C), rezystancje ±15%, Gcs i Gcool ±20%. Alarm pojawia się w 96% przypadków, z medianą 70 s. Pozostałe to pakiety z łagodną awarią, w których sprawność nie spada wyraźnie poniżej progu.
+
+- Sam nadzór temperatury wystarcza, aby nie przekroczyć 40°C. Adaptacja daje dodatkowe 3,4 K zapasu w najgorszym przypadku kosztem dłuższego ładowania.
+- SMC najlepiej trzyma temperaturę, dopóki chłodzenie ma zapas mocy. Przy dużej awarii u osiąga 1 i dalej pomaga tylko mniejszy prąd.
+- W pakietach bez awarii fałszywy alarm pojawia się w 5% przypadków, bo estymator nie odróżnia słabszego chłodzenia od błędu pozostałych parametrów.
+- W pierwszych minutach estymata jest zawyżona do około 115%, bo obserwator startuje przed ustaleniem się strat polaryzacyjnych.
+
+![Awaria chłodzenia](../figures/e15_fault_tolerance.png)
+
 ### Testy poprawności (`run_tests`)
 
 | test | wynik | wartość |
@@ -452,6 +496,9 @@ Jeden parametr obiektu albo sposobu użytkowania zmienia się przy niezmienionym
 | T13 złożenie mechanizmów daje strategię LIFE | OK | SOH(1 rok) = 0.96345 |
 | T14 LIFE-PRO w Dubaju, rdzeń w pracy poniżej 40°C | OK | Tc,max = 33.0 °C |
 | T15 energia chłodzenia postojowego pobrana z baterii | OK | różnica mocy 0.0% |
+| T16 RLS, sprawność chłodzenia po awarii z błędem poniżej 0,05 | OK | 0.380 |
+| T17 awaria 90% chłodzenia, ADAPT utrzymuje rdzeń do 36,5°C | OK | Tc,max = 35.9 °C |
+| T18 bez awarii brak alarmu i ten sam czas ładowania | OK | 22.7 min |
 
 ---
 
@@ -471,7 +518,8 @@ Jeden parametr obiektu albo sposobu użytkowania zmienia się przy niezmienionym
 ```
 Projekt/
 ├── start_here.m              menu
-├── run_all.m                 testy, E01–E14, results/PODSUMOWANIE.md
+├── run_all.m                 testy, E01–E15, results/PODSUMOWANIE.md
+├── przewodnik.m              cały projekt krok po kroku
 ├── panel.m                   interaktywny panel
 ├── bms_setup.m               ścieżki
 ├── config/   bms_params.m, bms_derive.m      parametry ([W]/[L]/[Z])
@@ -479,13 +527,14 @@ Projekt/
 │             ocv_nmc.m, anode_ocp.m, cell_resistance.m
 │             aging_stress.m, aging_update.m, aging_init.m
 ├── control/  gs_gains.m, thermal_controller.m, core_observer.m
+│             smc_controller.m, cooling_diagnosis.m, current_governor.m
 │             charge_controller.m             warstwowy limit prądu
 │             strategy_config.m, apply_lambda.m
 │             soh_supervisor.m, soh_reference.m   RLS + PI budżetu zdrowia
 ├── sim/      bms_step.m                      krok układu zamkniętego
-│             simulate_session.m, simulate_day.m, simulate_lifetime.m
+│             simulate_session.m, simulate_day.m, simulate_lifetime.m, simulate_fault.m
 │             climate_profile.m, ambient_temp.m, init_state.m
-├── experiments/ exp01 … exp08, exp10 … exp14, make_overview.m, perturb_params.m
+├── experiments/ exp01 … exp08, exp10 … exp15, make_overview.m, perturb_params.m
 ├── lab/      lab1 do lab5, ćwiczenia laboratoryjne (opis: LABORATORIUM.md)
 ├── simulink/ build_btms_simulink.m, run_simulink_validation.m, btms_life_simulink.slx
 ├── tests/    run_tests.m

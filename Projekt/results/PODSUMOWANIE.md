@@ -1,4 +1,4 @@
-# Podsumowanie wyników (wygenerowane przez run_all.m, 2026-12-18 21:07, MATLAB R2026b)
+# Podsumowanie wyników (wygenerowane przez run_all.m, 2026-12-20 14:07, MATLAB R2026b)
 
 Testy poprawności: wszystkie zaliczone
 
@@ -58,3 +58,14 @@ Liczba kroków: 1544 i 1544, największa różnica Tc: 5.02e-07 K, największa r
 | opole | 10.8 | 15.4 | 22.7 | 21.6 | 21.6 |
 | madryt | 9.4 | 12.2 | 16.2 | 15.2 | 15.2 |
 | dubaj | 5.2 | 6.2 | 8.7 | 10.7 | 11.3 |
+
+## E15. Awaria chłodzenia, 200 losowych przypadków
+
+| układ | średnia Tc,max | najwyższa Tc,max | powyżej 40°C | mediana czasu | najdłuższy czas |
+|---|---:|---:|---:|---:|---:|
+| GS | 39.2 °C | 47.6 °C | 34% | 22.7 min | 22.7 min |
+| GS-SAFE | 36.5 °C | 39.6 °C | 0% | 22.7 min | 36.2 min |
+| SMC | 35.3 °C | 39.5 °C | 0% | 22.7 min | 34.2 min |
+| ADAPT | 34.7 °C | 36.2 °C | 0% | 23.4 min | 49.2 min |
+
+Wykryte awarie: 96%, mediana czasu wykrycia: 70 s, fałszywe alarmy w sprawnych pakietach: 5.0%
