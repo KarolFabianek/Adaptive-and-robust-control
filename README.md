@@ -35,7 +35,7 @@ Czy bateria samochodu elektrycznego może po 10 latach zachować co najmniej 80%
 
 ![Wkład mechanizmów](Projekt/figures/e12_ablation.png)
 
-**Anoda pracuje około 100 mV nad potencjałem litu.** Przy 0°C bezpieczny prąd wynosi 0,29C, przy 25°C już 1,85C. Podgrzanie pakietu w drodze skraca ładowanie przy 0°C z 47 do 21 minut i eliminuje litowanie.
+**Przy SOC 80% anoda pracuje tylko około 100 mV nad potencjałem litu.** Przy 0°C bezpieczny prąd wynosi 0,29C, przy 25°C już 1,85C. Podgrzanie pakietu w drodze skraca ładowanie przy 0°C z 47 do 21 minut i eliminuje litowanie.
 
 ![Prąd ładowania bez litowania](Projekt/figures/e01_plating_map.png)
 
@@ -43,7 +43,7 @@ Czy bateria samochodu elektrycznego może po 10 latach zachować co najmniej 80%
 
 ![Ochrona na postoju](Projekt/figures/e11_parking_protection.png)
 
-**Pętla chłodzenia jest stabilna przy dowolnie szybkich zmianach punktu pracy.** Wspólna funkcja Lapunowa istnieje dla 952 wariantów układu: ρ od 4 do 20 K i parametry cieplne zmienione o ±20%. Zapas opóźnienia przekracza 6 minut.
+**Pętla chłodzenia jest stabilna przy dowolnie szybkich zmianach punktu pracy.** Wspólna funkcja Lapunowa istnieje dla 952 wariantów układu: ρ od 4 do 20 K, przewodności cieplne ±20%, pojemności cieplne ±10%. Zapas opóźnienia przekracza 6 minut.
 
 ![Stabilność odporna](Projekt/figures/e10_robust_stability.png)
 

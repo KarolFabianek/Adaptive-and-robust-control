@@ -5,7 +5,7 @@ root = fileparts(fileparts(mfilename('fullpath')));
 rd = @(n) readtable(fullfile(root, 'results', [n '.csv']), 'TextType', 'char');
 E5 = rd('e05_lifetime_summary'); E11 = rd('e11_parking_protection');
 E2 = rd('e02_fast_charge'); E6 = rd('e06_monte_carlo_stats_madryt'); E13 = rd('e13_service_life');
-pl = @(x, n) strrep(sprintf(['%.' num2str(n) 'f'], x), '.', ',');
+pl = @num_pl;
 sel = @(T, c, s) T(strcmp(T.climate, c) & strcmp(T.strategy, s), :);
 key = {'STD_100','STD_90','LIFE','LIFE_ADAPT','LIFE_PRO'};
 clim = {'opole','madryt','dubaj'};

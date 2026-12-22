@@ -8,7 +8,7 @@ root = fileparts(fileparts(mfilename('fullpath')));
 R = readtable(fullfile(root, 'results', sprintf('e06_monte_carlo_%s.csv', climate)));
 st = readtable(fullfile(root, 'results', sprintf('e06_monte_carlo_stats_%s.csv', climate)), 'TextType', 'char');
 strategies = {'STD_90', 'LIFE', 'LIFE_ADAPT'};
-num = @(x, n) strrep(sprintf(['%.' num2str(n) 'f'], x), '.', ',');
+num = @num_pl;
 N = height(R);
 
 fig = figure('Position', [60 60 1250 480]);

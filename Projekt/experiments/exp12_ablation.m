@@ -54,7 +54,7 @@ for c = 1:3
     yticks(1:8); ylim([0.4 8.6]); xlim([68 92]);
     if c == 1, yticklabels(flip(lab)); else, yticklabels([]); end
     xlabel('SOH po 10 latach [%]');
-    title(sprintf('%s: %s%%', nm{c}, strrep(sprintf('%.1f', H(end, c)), '.', ',')));
+    title(sprintf('%s: %s%%', nm{c}, num_pl(H(end, c), 1)));
 end
 save_fig(fig, 'e12_ablation');
 end

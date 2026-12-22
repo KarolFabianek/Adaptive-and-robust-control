@@ -46,11 +46,11 @@ for j = 1:2
         end
     end
     xline(H0(j), 'Color', S.navy, 'LineWidth', 1.5);
-    xline(80, '--', '80%', 'Color', S.red);
+    xline(80, '--', '80%', 'Color', S.red, 'LabelVerticalAlignment', 'bottom');
     yticks(1:n); ylim([0.4 n + 0.6]); xlim([74 90]);
     if j == 1, yticklabels(q(o, 1)); else, yticklabels([]); end
     xlabel('SOH po 10 latach [%]');
-    title(sprintf('%s: %s%%', S.short(strategies{j}), strrep(sprintf('%.1f', H0(j)), '.', ',')));
+    title(sprintf('%s: %s%%', S.short(strategies{j}), num_pl(H0(j), 1)));
 end
 h = [patch(nan, nan, S.blue, 'EdgeColor', 'none'), patch(nan, nan, S.orange, 'EdgeColor', 'none')];
 legend(h, {'mniejsza wartość', 'większa wartość'}, 'Location', 'southeast');

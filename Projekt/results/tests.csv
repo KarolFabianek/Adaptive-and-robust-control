@@ -14,6 +14,6 @@ test,passed,value
 "T13 złożenie mechanizmów daje strategię LIFE",1,"SOH(1 rok) = 0.96345"
 "T14 LIFE-PRO w Dubaju, rdzeń w pracy poniżej 40°C",1,"Tc,max = 33.0 °C"
 "T15 energia chłodzenia postojowego pobrana z baterii",1,"różnica mocy 0.0%"
-"T16 RLS, sprawność chłodzenia po awarii z błędem poniżej 0,05",1,"0.380"
+"T16 RLS, sprawność chłodzenia po awarii z błędem poniżej 0,05",1,"estymata 0.380, prawda 0.400"
 "T17 awaria 90% chłodzenia, ADAPT utrzymuje rdzeń do 36,5°C",1,"Tc,max = 35.9 °C"
 "T18 bez awarii brak alarmu i ten sam czas ładowania",1,"22.7 min"

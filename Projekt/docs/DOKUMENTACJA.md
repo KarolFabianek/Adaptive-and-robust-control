@@ -34,7 +34,7 @@ Wszystkie liczby w tym dokumencie pochodzą z plików `Projekt/results/*.csv`, w
 | 3 | Sterowanie parametrami ładowania | prąd DC i AC, napięcie CV, okno SOC, moment ładowania, temperatura ładowania |
 | 4 | Nominalne parametry temperaturowe | Tc < 40°C w pracy, ładowanie DC w oknie około 20 do 35°C, brak litowania anody |
 
-Obiekt jest ten sam co na wykładzie: pakiet **96s50p** z 4800 ogniw 18650 NMC/grafit (3,6 V; 3,5 Ah; 28 mΩ). Daje to 345,6 V, 175 Ah, 60,48 kWh i 53,76 mΩ.
+Obiekt jest ten sam co na wykładzie: pakiet **96s50p** z 4800 ogniw 18650 NMC/grafit. Jedno ogniwo ma 3,6 V, 3,5 Ah i 28 mΩ. Daje to 345,6 V, 175 Ah, 60,48 kWh i 53,76 mΩ.
 
 Projekt rozszerza pierwotny model z wykładu (tag `v1-wyklad`) i usuwa jego uproszczenia:
 
@@ -91,7 +91,7 @@ C_c = 157,6 kJ/K, C_s = 49,8 kJ/K, G_cs = 1650 W/K, G_amb = 25 W/K.
 
 Element wykonawczy u ∈ [−1, 1]:
 
-- chłodzenie (u > 0): Q̇ = min(6,5 kW·u; G_cool·u·(T_s − 18°C)), G_cool = 470 W/K, chiller COP = 2,6;
+- chłodzenie (u > 0): Q̇ = min(6,5 kW·u; G_cool·u·(T_s − 18°C)), G_cool = 470 W/K, chiller COP = 2,6,
 - grzanie (u < 0): grzałka PTC 5 kW w obiegu cieczy (sprawność 0,95).
 
 Równania cieplne całkujemy **niejawną metodą Eulera**: w każdym kroku rozwiązujemy układ 2×2. Metoda jest bezwarunkowo stabilna, więc postój symulujemy z krokiem 60 s. Dzięki temu symulacja 10 lat eksploatacji trwa kilka sekund. Bilans energii jest spełniony z dokładnością 10⁻⁹ J na krok (test T1).
@@ -106,13 +106,13 @@ $$1 - SOH = Q_{cal} + Q_{cyc} + Q_{pl}$$
 
 | Składowa | Postać | Czynniki stresu |
 |---|---|---|
-| kalendarzowa | $Q_{cal} = k_{cal}\, t_{eq}^{0{,}75}$ (Schmalstieg i in. 2014) | Arrhenius E_a = 55 kJ/mol; napięcie: $e^{1{,}79\,(\mathrm{OCV}(SOC) - \mathrm{OCV}(0{,}5))}$ |
-| cykliczna | $Q_{cyc} = k_{cyc}\, FEC_{eq}^{0{,}5}$ | Arrhenius SEI E_a = 30 kJ/mol; C-rate: $e^{0{,}35(C-1)}$; SOC > 80% |
+| kalendarzowa | $Q_{cal} = k_{cal}\, t_{eq}^{0{,}75}$ (Schmalstieg i in. 2014) | Arrhenius E_a = 55 kJ/mol, napięcie: $e^{1{,}79\,(\mathrm{OCV}(SOC) - \mathrm{OCV}(0{,}5))}$ |
+| cykliczna | $Q_{cyc} = k_{cyc}\, FEC_{eq}^{0{,}5}$ | Arrhenius SEI E_a = 30 kJ/mol, C-rate: $e^{0{,}35(C-1)}$, SOC > 80% |
 | litowanie | $Q_{pl} = \eta_{irr}\int f_{pl}\, I\, dt / Q$ | potencjał anody (rozdz. 2.2) |
 
 **Metoda czasu zastępczego.** Czynniki stresu działają jak przyspieszenie czasu: $t_{eq} = \sum f_T f_V\, \Delta t$. Dlatego model poprawnie sumuje okresy o różnej temperaturze i SOC (lato i zima, postój i jazda). Model nie „resetuje” krzywej t^0,75 przy zmianie warunków.
 
-**Kalibracja** (test T10): 9% utraty kalendarzowej po 10 latach w 25°C przy SOC 50%; 12% utraty cyklicznej po 1000 FEC w 25°C przy 1C. Te wartości leżą w typowym zakresie danych literaturowych dla ogniw NMC 18650. Nie są to pomiary konkretnego ogniwa, dlatego w rozdziale 7 badamy wpływ ich niepewności.
+**Kalibracja** (test T10): 9% utraty kalendarzowej po 10 latach w 25°C przy SOC 50% oraz 12% utraty cyklicznej po 1000 FEC w 25°C przy 1C. Te wartości leżą w typowym zakresie danych literaturowych dla ogniw NMC 18650. Nie są to pomiary konkretnego ogniwa, dlatego w rozdziale 7 badamy wpływ ich niepewności.
 
 > **Ciekawostka: kształt V** (Waldmann i in. 2014). Zużycie na jedno ładowanie ma minimum w funkcji temperatury. Lewe ramię tworzy litowanie (zimno), prawe wzrost SEI (ciepło). Minimum przesuwa się z prądem: **0,5C → 5°C, 1C → 14°C, 1,71C → 22°C** (`results/e01_v_shape.csv`). Im szybciej ładujemy, tym cieplejsza powinna być bateria.
 
@@ -146,12 +146,12 @@ $$I = \min\big(I_{baza},\ I_{profil}(SOC),\ I_{term}(T_c),\ I_{tab}(T_c),\ I_{an
 
 | Limit | Strategie | Opis |
 |---|---|---|
-| I_baza | wszystkie | DC: 300 A (lub mniej z λ); AC: 11 kW / U |
+| I_baza | wszystkie | DC: 300 A (lub mniej z λ), AC: 11 kW / U |
 | I_profil | STD, wykład | redukcja od 70% SOC do 130 A przy 80% |
 | I_term | SAFE, STD, LIFE | nadzór od 36,5 do 39,5°C: od 300 do 110 A |
 | I_tab | STD | statyczna tablica C_max(T) typowego BMS |
 | **I_an** | **LIFE** | $I_{an} = n_p\,(U_{an}(SOC) - 15\ \mathrm{mV}) / R_{an}(\hat T_c, \widehat{SOH})$, największy prąd bez litowania |
-| I_CV | wszystkie | $U \le 4{,}20$ V/ogniwo; koniec, gdy I < C/20 |
+| I_CV | wszystkie | $U \le 4{,}20$ V na ogniwo, koniec przy I < C/20 |
 
 Limit I_an wynika z modelu, a nie z tablicy. Sam maleje przy niskiej temperaturze, wysokim SOC i starzeniu (R_an rośnie), więc jest adaptacyjny.
 
@@ -200,7 +200,7 @@ Każda sesja zaczyna się od 15 min jazdy autostradą (30 kW) do ładowarki. W t
 
 W każdym z 120 miesięcy symulujemy dwa reprezentatywne dni:
 
-- **dzień roboczy:** dom z wallboxem 11 kW (00 do 07), jazda 30 min, praca bez wtyczki (07:30 do 17), jazda 30 min, dom (17:30 do 24); 41 km/dzień, 17 kWh/100 km;
+- **dzień roboczy:** dom z wallboxem 11 kW (00 do 07), jazda 30 min, praca bez wtyczki (07:30 do 17), jazda 30 min, dom (17:30 do 24). Razem 41 km/dzień przy 17 kWh/100 km,
 - **dzień w trasie (2 razy w miesiącu):** 150 km autostradą (23 kWh/100 km), szybkie ładowanie do 80%, 150 km powrotu.
 
 Stres starzenia doby mnożymy przez liczbę dni. Raz w miesiącu aktualizujemy SOH, które zmienia pojemność i rezystancje w kolejnym miesiącu. Każda strategia przejeżdża ten sam dystans.
@@ -254,6 +254,8 @@ Przy stałych nastawach pulsacja odcięcia maleje proporcjonalnie do ρ, czyli p
 
 ![Bode](../figures/e03_bode_gs.png)
 ![Zakłócenie](../figures/e03_disturbance.png)
+![Sesja jak na wykładzie, 35°C](../figures/e03_lecture_session_35C.png)
+![Sterowanie PI i GS, 25°C](../figures/e03_lecture_u_25C.png)
 
 ### E04. Temperatura szybkiego ładowania
 
@@ -281,7 +283,7 @@ Najważniejsze obserwacje:
 
 - **W gorącym klimacie dominuje starzenie kalendarzowe:** w Dubaju STD-100 traci 19,8% kalendarzowo. LIFE-ADAPT ogranicza to do 11,0% przez niższy SOC postoju i chłodzenie z sieci, gdy auto stoi z wtyczką.
 - **W zimnym klimacie problemem jest litowanie:** w Opolu STD-100 traci 3,8% przez litowanie przy zimowym ładowaniu AC do 100%. LIFE ma 0% litowania we wszystkich klimatach.
-- **Pętla adaptacyjna rozdziela ochronę tam, gdzie jest potrzebna:** w Opolu i Madrycie λ spada do 0 (SOC do 85%, komfort). W Dubaju λ rośnie do nasycenia λ = 1 po około 4 latach. To typowy przykład nasycenia elementu wykonawczego: cel 82% nie jest osiągalny, ale 80% tak.
+- **Pętla adaptacyjna rozdziela ochronę tam, gdzie jest potrzebna:** w Opolu i Madrycie λ spada do 0 (SOC do 85%, komfort). W Dubaju λ rośnie do nasycenia λ = 1 po niecałych 5 latach. To typowy przykład nasycenia elementu wykonawczego: cel 82% nie jest osiągalny, ale 80% tak.
 - **Uczciwy koszt:** 80% SOH w Dubaju kosztuje około 400 kWh/rok energii termicznej (około 10% energii jazdy) i średni SOC 60%.
 
 Uwaga do T_c,max: w Dubaju pakiet nagrzewa się do około 41,5°C na parkingu bez wtyczki (otoczenie 42°C). To nie jest efekt ładowania, a BTMS nie działa w uśpieniu. Rozwiązanie opisuje eksperyment E11.
@@ -336,8 +338,8 @@ Dane: ogniwo 18650 (2 Ah), cykle w 24°C, 168 rozładowań. Model Q(n) = Q₀ �
 
 | model | RMSE uczenie [mAh] | RMSE test [mAh] |
 |---|---:|---:|
-| dopasowane z = 1.54 | 21,6 | 138,0 |
-| z = 0.5 (pierwiastek) | 53,9 | 80,7 |
+| dopasowane z = 1,54 | 21,6 | 138,0 |
+| z = 0,5 (pierwiastek) | 53,9 | 80,7 |
 | z = 1 (liniowy) | 31,3 | 31,6 |
 
 Najlepiej na danych testowych wypada model liniowy (z = 1). Dopasowany wykładnik z = 1,54 dobrze opisuje dane uczące, ale gorzej prognozuje. Ogniwo NASA, cyklowane głęboko (do 2,7 V) prądem 2 A, starzeje się raczej liniowo niż pierwiastkowo. Dlatego w analizie Monte Carlo (E06) dopuszczamy oba kształty degradacji cyklicznej. Pętla adaptacyjna nie zakłada kształtu krzywej: reaguje na zmierzone SOH.
@@ -346,7 +348,7 @@ Najlepiej na danych testowych wypada model liniowy (z = 1). Dopasowany wykładni
 
 ### E09. Simulink i MATLAB
 
-Model `simulink/btms_life_simulink.slx` buduje skrypt `build_btms_simulink.m`. Harmonogram GS to standardowy blok *1-D Lookup Table*. Bloki MATLAB Function wywołują te same funkcje co skrypty. Sesja LIFE przy 0°C: Simulink 1544 kroków, MATLAB 1544 kroków; max |ΔTc| = 5.0e-07 K, |ΔTs| = 7.5e-07 K, |ΔSOC| = 0.0e+00, |ΔI| = 0.0e+00 A, |Δu| = 7.4e-07. Czas ładowania: 25,7 min w obu narzędziach. Różnice wynikają tylko z interpolacji tablicy GS i są pomijalne.
+Model `simulink/btms_life_simulink.slx` buduje skrypt `build_btms_simulink.m`. Harmonogram GS to standardowy blok *1-D Lookup Table*. Bloki MATLAB Function wywołują te same funkcje co skrypty. Sesja LIFE przy 0°C: Simulink i MATLAB wykonują po 1544 kroki. Największe różnice wynoszą |ΔT_c| = 5,0·10⁻⁷ K, |ΔT_s| = 7,5·10⁻⁷ K i |Δu| = 7,4·10⁻⁷. Prąd i SOC są identyczne. Czas ładowania: 25,7 min w obu narzędziach. Różnice wynikają tylko z interpolacji tablicy GS i są pomijalne.
 
 ![Simulink](../figures/e09_simulink_diagram.png)
 ![Simulink i MATLAB](../figures/e09_simulink_vs_matlab_0C.png)
@@ -471,24 +473,24 @@ Losowane są sprawność po awarii (od 0,05 do 0,65), chwila awarii, temperatura
 
 | test | wynik | wartość |
 |---|---|---|
-| T1 bilans energii, reszta w kroku poniżej 1e-6 J | OK | 1.68e-09 J |
-| T2 bilans ładunku, całka prądu równa zmianie SOC | OK | 9.88e-15 |
-| T3 zbieżność względem kroku, różnica Tc,max poniżej 0,05 K | OK | 0.000 K |
-| T4 stabilność przy kroku 600 s, monotoniczne stygnięcie | OK | T_end = 10.000 °C |
-| T5 faza CV, napięcie ogniwa nie przekracza 4,202 V | OK | U_max = 4.2000 V |
-| T6 strategia LIFE, potencjał anody nieujemny od -10 do 25°C | OK | phi_min = 11.0 mV |
+| T1 bilans energii, reszta w kroku poniżej 10⁻⁶ J | OK | 1,68·10⁻⁹ J |
+| T2 bilans ładunku, całka prądu równa zmianie SOC | OK | 9,88·10⁻¹⁵ |
+| T3 zbieżność względem kroku, różnica Tc,max poniżej 0,05 K | OK | 0,000 K |
+| T4 stabilność przy kroku 600 s, monotoniczne stygnięcie | OK | T_end = 10,000 °C |
+| T5 faza CV, napięcie ogniwa nie przekracza 4,202 V | OK | U_max = 4,2000 V |
+| T6 strategia LIFE, potencjał anody nieujemny od -10 do 25°C | OK | phi_min = 11,0 mV |
 | T7 harmonogram GS, k(17 K) = 1 i k(2 K) = 3 | OK |  |
-| T8 obserwator, błąd estymacji Tc poniżej 0,1 K po 10 min | OK | 0.0841 K |
-| T9 starzenie rośnie z temperaturą, SOC i prądem | OK | 35°C: 2.05, SOC 90%: 1.84, 2C: 1.42 raza |
-| T10 kalibracja, starzenie kalendarzowe 9% po 10 latach w 25°C | OK | 0.0900 |
-| T11 powtarzalność, to samo ziarno daje ten sam wynik | OK | SOH(1 rok) = 0.96243 |
+| T8 obserwator, błąd estymacji Tc poniżej 0,1 K po 10 min | OK | 0,0841 K |
+| T9 starzenie rośnie z temperaturą, SOC i prądem | OK | 35°C: 2,05, SOC 90%: 1,84, 2C: 1,42 raza |
+| T10 kalibracja, starzenie kalendarzowe 9% po 10 latach w 25°C | OK | 0,0900 |
+| T11 powtarzalność, to samo ziarno daje ten sam wynik | OK | SOH(1 rok) = 0,96243 |
 | T12 pakiet 96s50p, 175 Ah, 60,48 kWh, 53,76 mOhm | OK |  |
-| T13 złożenie mechanizmów daje strategię LIFE | OK | SOH(1 rok) = 0.96345 |
-| T14 LIFE-PRO w Dubaju, rdzeń w pracy poniżej 40°C | OK | Tc,max = 33.0 °C |
-| T15 energia chłodzenia postojowego pobrana z baterii | OK | różnica mocy 0.0% |
-| T16 RLS, sprawność chłodzenia po awarii z błędem poniżej 0,05 | OK | 0.380 |
-| T17 awaria 90% chłodzenia, ADAPT utrzymuje rdzeń do 36,5°C | OK | Tc,max = 35.9 °C |
-| T18 bez awarii brak alarmu i ten sam czas ładowania | OK | 22.7 min |
+| T13 złożenie mechanizmów daje strategię LIFE | OK | SOH(1 rok) = 0,96345 |
+| T14 LIFE-PRO w Dubaju, rdzeń w pracy poniżej 40°C | OK | Tc,max = 33,0 °C |
+| T15 energia chłodzenia postojowego pobrana z baterii | OK | różnica mocy 0,0% |
+| T16 RLS, sprawność chłodzenia po awarii z błędem poniżej 0,05 | OK | estymata 0,380, prawda 0,400 |
+| T17 awaria 90% chłodzenia, ADAPT utrzymuje rdzeń do 36,5°C | OK | Tc,max = 35,9 °C |
+| T18 bez awarii brak alarmu i ten sam czas ładowania | OK | 22,7 min |
 
 ---
 
@@ -498,7 +500,7 @@ Losowane są sprawność po awarii (od 0,05 do 0,65), chwila awarii, temperatura
 - Pakiet modelujemy jako jedno „średnie” ogniwo, bez rozrzutu parametrów i gradientów temperatury między modułami.
 - Litowanie opisuje model progowy (potencjał anody z ECM), a nie elektrochemiczny model P2D.
 - W jeździe i przy ładowaniu energia układu termicznego jest liczona osobno i nie obciąża SOC. Wyjątkiem jest chłodzenie postojowe w LIFE-PRO, zasilane z baterii.
-- Klimat to sinusoida: bez pogody, nasłonecznienia i parkowania w garażu. Jeden reprezentatywny dzień przypada na miesiąc.
+- Klimat to sinusoida: bez pogody, nasłonecznienia i parkowania w garażu. Każdy miesiąc reprezentują dwa typowe dni: roboczy i w trasie.
 - Pomiar SOH w pętli adaptacyjnej modelujemy jako wartość prawdziwą + szum. W BMS wymaga to estymatora pojemności (np. liczenia ładunku między punktami OCV).
 
 ---
@@ -529,7 +531,7 @@ Projekt/
 ├── lab/      lab1 do lab5, ćwiczenia laboratoryjne (opis: LABORATORIUM.md)
 ├── simulink/ build_btms_simulink.m, run_simulink_validation.m, btms_life_simulink.slx
 ├── tests/    run_tests.m
-├── utils/    lin_interp.m, plot_style.m, save_fig.m, save_csv.m
+├── utils/    lin_interp.m, plot_style.m, save_fig.m, save_csv.m, num_pl.m, tern.m
 ├── data/     B0005.mat (NASA)
 ├── results/  *.csv, e05_lifetime.mat, PODSUMOWANIE.md
 └── figures/  *.png

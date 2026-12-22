@@ -9,7 +9,7 @@ Tall = d.Tall; Sum = d.Sum;
 strategies = {'STD_100','STD_90','LIFE','LIFE_ADAPT','LIFE_PRO'};
 climates = {'opole','madryt','dubaj'};
 cname = @(c) climate_profile(c).name;
-num = @(x, n) strrep(sprintf(['%.' num2str(n) 'f'], x), '.', ',');
+num = @num_pl;
 
 %% SOH w ciągu 10 lat
 fig = figure('Position', [60 60 1300 500]);

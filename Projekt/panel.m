@@ -131,6 +131,6 @@ app.life = tab_life();
         yline(a, y, '--', 'Color', S.red, 'HandleVisibility', 'off');
     end
     function D = fmt(D)
-        D(:, 2:end) = cellfun(@(x) strrep(sprintf('%.1f', x), '.', ','), D(:, 2:end), 'UniformOutput', false);
+        D(:, 2:end) = cellfun(@(x) num_pl(x, 1), D(:, 2:end), 'UniformOutput', false);
     end
 end

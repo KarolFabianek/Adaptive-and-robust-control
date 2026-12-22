@@ -142,7 +142,7 @@ lab = cell(1, 2);
 for k = 2:3
     [r, lg] = simulate_session(P, strategy_config(P, names{k}), o25);
     plot(lg.t/60, lg.u, 'Color', S.col(names{k}));
-    lab{k-1} = sprintf('%s, T_{c,max} = %s°C', names{k}, strrep(sprintf('%.2f', r.Tc_max), '.', ','));
+    lab{k-1} = sprintf('%s, T_{c,max} = %s°C', names{k}, num_pl(r.Tc_max, 2));
 end
 xlabel('Czas [min]'); ylabel('Sterowanie chłodzeniem u [-]'); ylim([0 1]);
 legend(lab, 'Location', 'southeast');

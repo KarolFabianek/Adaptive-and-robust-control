@@ -10,8 +10,8 @@ bms_setup;
 P = bms_params();
 klimat = 'dubaj';
 
-%% 2. Cztery strategie przez 10 lat
-strategie = {'STD_100', 'STD_90', 'LIFE', 'LIFE_ADAPT'};
+%% 2. Pięć strategii przez 10 lat
+strategie = {'STD_100', 'STD_90', 'LIFE', 'LIFE_ADAPT', 'LIFE_PRO'};
 figure; hold on; grid on
 for k = 1:numel(strategie)
     [T, info] = simulate_lifetime(P, strategie{k}, klimat);
@@ -23,7 +23,7 @@ end
 yline(80, 'r--', 'wymaganie 80%', 'HandleVisibility', 'off');
 xlabel('Czas eksploatacji [lata]'); ylabel('SOH [%]'); legend('Location', 'southwest');
 title(['Stan zdrowia baterii przez 10 lat, klimat: ' klimat]);
-% Wynik dla Dubaju: STD_100 około 69%, STD_90 około 73%, LIFE około 78%, LIFE_ADAPT około 81%.
+% Wynik dla Dubaju: STD-100 około 69%, STD-90 około 73%, LIFE około 78%, LIFE-ADAPT około 81%, LIFE-PRO około 81%.
 
 %% 3. Działanie pętli adaptacyjnej
 figure; tiledlayout(3, 1);
@@ -34,6 +34,7 @@ nexttile; plot(Tadapt.t_years, 100*Tadapt.SOH, Tadapt.t_years, 100*soh_reference
 grid on; ylabel('SOH [%]'); xlabel('Czas eksploatacji [lata]'); legend('SOH', 'trajektoria odniesienia');
 
 %% ZADANIA
+% Z0. Porównaj LIFE-ADAPT i LIFE-PRO. Ile energii kosztuje chłodzenie na postoju i co daje?
 % Z1. Zmień klimat na 'opole'. Dlaczego lambda spada do 0 i co zyskuje kierowca?
 % Z2. Ustaw P.SOH_target_10y = 0.85 dla Dubaju. Czy cel jest osiągalny i co oznacza lambda = 1?
 % Z3. Zmniejsz P.Ki_lam do 0.3. Jak zmieniają się przeregulowanie i czas reakcji pętli?

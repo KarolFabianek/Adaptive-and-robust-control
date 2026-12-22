@@ -33,7 +33,7 @@ end
 [~, ib] = min(rm);
 z_best = zs(ib);
 cases = [z_best, 0.5, 1.0];
-names = {sprintf('dopasowane z = %s', strrep(sprintf('%.2f', z_best), '.', ',')), ...
+names = {sprintf('dopasowane z = %s', num_pl(z_best, 2)), ...
          'z = 0,5 (pierwiastkowy)', 'z = 1 (liniowy)'};
 rows = zeros(3, 5);
 fits = zeros(numel(n), 3);

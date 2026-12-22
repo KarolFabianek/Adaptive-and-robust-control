@@ -1,4 +1,6 @@
 function root = bms_setup()
+%BMS_SETUP  Dodaje foldery projektu do ścieżki i tworzy results oraz figures.
+%   Zwraca folder główny projektu.
 root = fileparts(mfilename('fullpath'));
 addpath(fullfile(root, 'config'), fullfile(root, 'model'), fullfile(root, 'control'), ...
         fullfile(root, 'sim'), fullfile(root, 'utils'), fullfile(root, 'experiments'), ...

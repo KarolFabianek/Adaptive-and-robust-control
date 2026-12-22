@@ -106,7 +106,7 @@ res(end+1,:) = {'T15 energia chłodzenia postojowego pobrana z baterii', rec(1) 
 
 %% T16: estymata sprawności chłodzenia po awarii
 [r, ~] = simulate_fault(P, P, 'ADAPT', struct('theta', 0.4));
-res(end+1,:) = {'T16 RLS, sprawność chłodzenia po awarii z błędem poniżej 0,05', abs(r.theta_hat - 0.4) < 0.05, sprintf('%.3f', r.theta_hat)};
+res(end+1,:) = {'T16 RLS, sprawność chłodzenia po awarii z błędem poniżej 0,05', abs(r.theta_hat - 0.4) < 0.05, sprintf('estymata %.3f, prawda 0.400', r.theta_hat)};
 
 %% T17: układ adaptacyjny utrzymuje temperaturę mimo awarii
 [r, ~] = simulate_fault(P, P, 'ADAPT', struct('theta', 0.1));

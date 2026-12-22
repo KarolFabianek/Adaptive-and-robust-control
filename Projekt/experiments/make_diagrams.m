@@ -39,17 +39,17 @@ strz([40 38], [37 24], 'docelowy SOC');
 strz([81 38], [71 24], 'T_{ref}');
 strz([119 38], [71 24], '');
 strz([50 16], [58 16], '');
-strz([37 8], [37 1.5]); strz([37 1.5], [135 1.5]); strz([135 1.5], [135 4], '');
-text(86, 3.2, 'prąd ładowania I', 'FontSize', 10, 'Color', [0.25 0.25 0.3], 'HorizontalAlignment', 'center');
+linia([37 8], [37 1.5]); linia([37 1.5], [135 1.5]); strz([135 1.5], [135 4], '');
+text(86, 3.2, 'prąd ładowania I', 'FontSize', 10, 'Color', TEKST, 'HorizontalAlignment', 'center');
 strz([84 17], [92 17], '');
-text(88, 15.6, 'Q_{gen}', 'FontSize', 9, 'Color', [0.25 0.25 0.3], 'HorizontalAlignment', 'center');
+text(88, 15.6, 'Q_{gen}', 'FontSize', 9, 'Color', TEKST, 'HorizontalAlignment', 'center');
 strz([84 11], [122 11], '');
-text(103, 12.4, 'chłodzenie i grzanie u', 'FontSize', 10, 'Color', [0.25 0.25 0.3], 'HorizontalAlignment', 'center');
+text(103, 12.4, 'chłodzenie i grzanie u', 'FontSize', 10, 'Color', TEKST, 'HorizontalAlignment', 'center');
 strz([122 22], [114 22], 'T_s');
 strz([92 21.5], [84 21.5], '');
-text(88, 23, 'T_c', 'FontSize', 10, 'Color', [0.25 0.25 0.3], 'HorizontalAlignment', 'center');
-strz([148 28], [148 81]); strz([148 81], [38 81]); strz([38 81], [38 77], '');
-text(93, 82.4, 'pomiar pojemności raz w miesiącu', 'FontSize', 10, 'Color', [0.25 0.25 0.3], 'HorizontalAlignment', 'center');
+text(88, 23, 'T_c', 'FontSize', 10, 'Color', TEKST, 'HorizontalAlignment', 'center');
+linia([148 28], [148 81]); linia([148 81], [38 81]); strz([38 81], [38 77], '');
+text(93, 82.4, 'pomiar pojemności raz w miesiącu', 'FontSize', 10, 'Color', TEKST, 'HorizontalAlignment', 'center');
 save_fig(fig, 'schemat_ukladu');
 end
 
@@ -89,8 +89,16 @@ save_fig(fig, 'schemat_modelu');
 end
 
 %% Elementy rysunku
+function c = KRESKA()
+c = [0.3 0.33 0.4];
+end
+
+function c = TEKST()
+c = [0.2 0.2 0.25];
+end
+
 function pas(x, y, txt, c)
-fill([x 150 150 x], [y y y+20 y+20] - [0 0 0 0] + [0 0 0 0], c, 'FaceAlpha', 0.05, 'EdgeColor', 'none');
+fill([x 150 150 x], [y y y+20 y+20], c, 'FaceAlpha', 0.05, 'EdgeColor', 'none');
 text(x + 1, y + 18.5, txt, 'FontSize', 12, 'FontWeight', 'bold', 'Color', c);
 end
 
@@ -99,26 +107,24 @@ rectangle('Position', [x y w h], 'Curvature', 0.15, 'FaceColor', [1 1 1], 'EdgeC
 n = numel(linie);
 for k = 1:n
     yy = y + h/2 + (n/2 - k + 0.5)*3.2;
-    if k == 1, fw = 'bold'; fs = 12; else, fw = 'normal'; fs = 10.5; end
-    text(x + w/2, yy, linie{k}, 'HorizontalAlignment', 'center', 'FontSize', fs, 'FontWeight', fw, 'Color', S0(c, k));
+    if k == 1, fw = 'bold'; fs = 12; kolor = c; else, fw = 'normal'; fs = 10.5; kolor = TEKST; end
+    text(x + w/2, yy, linie{k}, 'HorizontalAlignment', 'center', 'FontSize', fs, 'FontWeight', fw, 'Color', kolor);
 end
 end
 
-function c = S0(c, k)
-if k > 1, c = [0.2 0.2 0.25]; end
+function linia(a, b)
+plot([a(1) b(1)], [a(2) b(2)], 'Color', KRESKA, 'LineWidth', 1.4, 'HandleVisibility', 'off');
 end
 
+% Strzałka z grotem w punkcie b i opcjonalnym opisem
 function strz(a, b, txt)
-if nargin < 3, txt = ''; end
-plot([a(1) b(1)], [a(2) b(2)], 'Color', [0.3 0.33 0.4], 'LineWidth', 1.4, 'HandleVisibility', 'off');
-if ~isempty(txt) || nargin == 3
-    d = b - a; d = d/norm(d); n = [-d(2) d(1)];
-    p = [b; b - 1.6*d + 0.7*n; b - 1.6*d - 0.7*n];
-    fill(p(:, 1), p(:, 2), [0.3 0.33 0.4], 'EdgeColor', 'none', 'HandleVisibility', 'off');
-end
+linia(a, b);
+d = b - a; d = d/norm(d); n = [-d(2) d(1)];
+p = [b; b - 1.6*d + 0.7*n; b - 1.6*d - 0.7*n];
+fill(p(:, 1), p(:, 2), KRESKA, 'EdgeColor', 'none', 'HandleVisibility', 'off');
 if ~isempty(txt)
     m = (a + b)/2;
-    text(m(1) + 0.8, m(2) + 1.2, txt, 'FontSize', 10, 'Color', [0.25 0.25 0.3], 'BackgroundColor', 'w', 'Margin', 1);
+    text(m(1) + 0.8, m(2) + 1.2, txt, 'FontSize', 10, 'Color', TEKST, 'BackgroundColor', 'w', 'Margin', 1);
 end
 end
 

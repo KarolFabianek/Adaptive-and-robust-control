@@ -202,7 +202,7 @@ opis(k, 'Dziesięć lat w Dubaju: pętla stanu zdrowia', { ...
 n = {'STD_100', 'LIFE', 'LIFE_PRO'}; SOH = zeros(1, 3); M = cell(1, 3);
 for j = 1:3
     [M{j}, i] = simulate_lifetime(P, n{j}, 'dubaj'); SOH(j) = 100*i.SOH_10y;
-    fprintf('  %-9s SOH po 10 latach: %s%%\n', S.short(n{j}), strrep(sprintf('%.1f', SOH(j)), '.', ','));
+    fprintf('  %-9s SOH po 10 latach: %s%%\n', S.short(n{j}), num_pl(SOH(j), 1));
 end
 okno(k, 'Dziesięć lat');
 nexttile; hold on

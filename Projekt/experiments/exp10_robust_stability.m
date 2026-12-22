@@ -192,7 +192,3 @@ for q = 1:20
     V(:, q) = V(:, q)/V(1, q);
 end
 end
-
-function s = tern(c, a, b)
-if c, s = a; else, s = b; end
-end

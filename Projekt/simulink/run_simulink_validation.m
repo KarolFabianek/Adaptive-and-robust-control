@@ -65,7 +65,13 @@ fig = figure('Position', [60 60 1250 470]);
 tl = tiledlayout(1, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
 title(tl, sprintf('Model Simulink i skrypt MATLAB: sesja LIFE, otoczenie %d°C', Ta), ...
     'FontWeight', 'bold', 'FontSize', 14);
-subtitle(tl, sprintf('największa różnica temperatury rdzenia: %.1e K', d_Tc), 'FontSize', 11);
+if d_Tc > 0
+    e = floor(log10(d_Tc));
+    roz = sprintf('%s·10^{%d} K', num_pl(d_Tc/10^e, 1), e);
+else
+    roz = '0 K';
+end
+subtitle(tl, ['największa różnica temperatury rdzenia: ' roz], 'FontSize', 11);
 tt = (1:n_sl)'*simp.dt/60;
 nexttile; hold on
 plot(tt, xs(:,1), 'Color', S.blue, 'LineWidth', 4);
