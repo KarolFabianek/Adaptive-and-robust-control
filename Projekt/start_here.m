@@ -8,7 +8,7 @@ fprintf('   2  exp01_model_maps           charakterystyki modelu i mapy starzeni
 fprintf('   3  exp02_fast_charge          szybkie ładowanie, 6 strategii w 6 temperaturach\n');
 fprintf('   4  exp03_gain_scheduling      regulatory PI i GS, analiza częstotliwościowa\n');
 fprintf('   5  exp04_charge_temperature   optymalna temperatura ładowania\n');
-fprintf('   6  exp05_lifetime             10 lat eksploatacji, 4 strategie w 3 klimatach\n');
+fprintf('   6  exp05_lifetime             10 lat eksploatacji, 5 strategii w 3 klimatach\n');
 fprintf('   7  exp06_monte_carlo          odporność na niepewność parametrów (Monte Carlo)\n');
 fprintf('   8  exp07_rls_identification   identyfikacja parametrów metodą RLS\n');
 fprintf('   9  exp08_nasa_validation      porównanie z danymi NASA B0005\n');

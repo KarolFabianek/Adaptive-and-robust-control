@@ -65,7 +65,7 @@ L = cell(1, 4);
 for c = 1:4, [~, L{c}] = simulate_fault(P, P, ct{c}, struct('theta', 0.2)); L{c} = L{c}(1:end-1, :); end
 nexttile; hold on
 for c = 1:4, plot(L{c}(:, 1)/60, L{c}(:, 4), 'Color', cl{c}, 'DisplayName', nm{c}); end
-xline(5, ':', 'awaria', 'Color', S.grey, 'LabelVerticalAlignment', 'bottom', 'HandleVisibility', 'off');
+xline(5, ':', 'awaria', 'Color', S.grey, 'LabelVerticalAlignment', 'bottom', 'LabelOrientation', 'horizontal', 'HandleVisibility', 'off');
 yline(P.T_lim, '--', '40°C', 'Color', S.red, 'HandleVisibility', 'off');
 ylim([28 48]); xlabel('Czas [min]'); ylabel('T_c [°C]'); title('Temperatura rdzenia, chłodzenie spada do 20%');
 legend('Location', 'northwest');

@@ -51,6 +51,10 @@ Projekt rozszerza pierwotny model z wykładu (tag `v1-wyklad`) i usuwa jego upro
 
 ## 2. Model obiektu
 
+Rysunek pokazuje oba modele: obwód zastępczy ogniwa i dwuwęzłową sieć cieplną pakietu. Parametry na rysunku pochodzą z `bms_params.m`.
+
+![Model obiektu](../figures/schemat_modelu.png)
+
 ### 2.1 Model elektryczny. ECM 1RC
 
 Prąd ładowania jest dodatni. Dla ogniwa:
@@ -116,25 +120,9 @@ $$1 - SOH = Q_{cal} + Q_{cyc} + Q_{pl}$$
 
 ## 4. Układ sterowania
 
-Sterowanie ma trzy warstwy o różnych skalach czasu:
+Sterowanie ma trzy warstwy o różnych skalach czasu. Wolna pętla raz w miesiącu mierzy SOH i ustala poziom ochrony λ. Warstwa sesji i doby zamienia λ na docelowy SOC, podgrzewanie i progi chłodzenia. Szybka pętla co 1 s liczy prąd ładowania i sterowanie chłodzeniem.
 
-```
- ┌──────────── pętla wolna (1 / miesiąc) ─────────────┐
- │  pomiar pojemności ─► RLS (poziom, trend SOH)      │
- │  ─► PI „budżetu zdrowia” ─► λ ∈ [0, 1]             │
- └──────────────────────────┬─────────────────────────┘
-                            ▼
- ┌──────────── pętla średnia (sesja / doba) ──────────┐
- │  λ ─► okno SOC AC, limit prądu DC, progi chłodzenia │
- │  ładowanie „just in time”, podgrzewanie przed DC    │
- └──────────────────────────┬─────────────────────────┘
-                            ▼
- ┌──────────── pętla szybka (1 s) ────────────────────┐
- │  GS-PI chłodzenia + FF + anti-windup               │
- │  I = min(I_baza, I_profil, I_term, I_tab, I_an, I_CV)│
- │  obserwator T_c                                    │
- └────────────────────────────────────────────────────┘
-```
+![Struktura układu sterowania](../figures/schemat_ukladu.png)
 
 ### 4.1 Regulator temperatury. PI z gain schedulingiem (z wykładu)
 
@@ -275,17 +263,19 @@ Gdy bateria ma 5°C, strategia bez limitu anody traci 2247 ppm na sesję. LIFE t
 
 ### E05. 10 lat eksploatacji (wynik główny)
 
-| SOH po 10 latach | STD-100 | STD-90 | LIFE | LIFE-ADAPT |
-|---|---:|---:|---:|---:|
-| Opole | 81,1% | 85,0% | 87,9% | 87,6% |
-| Madryt | **79,1%** ✗ | 82,3% | 85,2% | 84,6% |
-| Dubaj | **69,2%** ✗ | **72,5%** ✗ | **78,3%** ✗ | **80,8%** ✓ |
+| SOH po 10 latach | STD-100 | STD-90 | LIFE | LIFE-ADAPT | LIFE-PRO |
+|---|---:|---:|---:|---:|---:|
+| Opole | 81,1% | 85,0% | 87,9% | 87,6% | 87,6% |
+| Madryt | **79,1%** ✗ | 82,3% | 85,2% | 84,6% | 84,6% |
+| Dubaj | **69,2%** ✗ | **72,5%** ✗ | **78,3%** ✗ | **80,8%** ✓ | **81,3%** ✓ |
 
-| Koszt (Dubaj) | STD-100 | STD-90 | LIFE | LIFE-ADAPT |
-|---|---:|---:|---:|---:|
-| energia termiczna [kWh/rok] | 28 | 30 | 166 | 396 |
-| średni SOC [%] (zapas zasięgu) | 96,5 | 86,7 | 68,3 | 59,9 |
-| docelowy SOC ładowania AC [%] | 100 | 90 | 79 | 70 (średnio) |
+| Koszt (Dubaj) | STD-100 | STD-90 | LIFE | LIFE-ADAPT | LIFE-PRO |
+|---|---:|---:|---:|---:|---:|
+| energia termiczna [kWh/rok] | 28 | 30 | 166 | 396 | 444 |
+| średni SOC [%] (zapas zasięgu) | 96,5 | 86,7 | 68,3 | 59,9 | 59,8 |
+| docelowy SOC ładowania AC [%] | 100 | 90 | 79 | 70 (średnio) | 70 (średnio) |
+
+LIFE-PRO różni się od LIFE-ADAPT tylko chłodzeniem na postoju bez ładowarki. W Opolu i Madrycie pakiet na postoju nie przekracza progu 33°C, więc obie strategie dają ten sam wynik. W Dubaju chłodzenie postojowe dodaje 0,5 p.p. SOH za 48 kWh/rok.
 
 Najważniejsze obserwacje:
 
@@ -535,7 +525,7 @@ Projekt/
 ├── sim/      bms_step.m                      krok układu zamkniętego
 │             simulate_session.m, simulate_day.m, simulate_lifetime.m, simulate_fault.m
 │             climate_profile.m, ambient_temp.m, init_state.m
-├── experiments/ exp01 … exp08, exp10 … exp15, make_overview.m, perturb_params.m
+├── experiments/ exp01 … exp08, exp10 … exp15, make_overview.m, make_diagrams.m, perturb_params.m
 ├── lab/      lab1 do lab5, ćwiczenia laboratoryjne (opis: LABORATORIUM.md)
 ├── simulink/ build_btms_simulink.m, run_simulink_validation.m, btms_life_simulink.slx
 ├── tests/    run_tests.m

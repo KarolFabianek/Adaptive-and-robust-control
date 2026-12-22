@@ -56,7 +56,7 @@ xregion(ntr + 0.5, numel(Q) + 0.5, 'FaceColor', [0.85 0.85 0.85], 'FaceAlpha', 0
 plot(n, Q, '.', 'Color', S.grey, 'MarkerSize', 11, 'DisplayName', 'pomiar NASA B0005');
 cl = {S.blue, S.green, S.orange};
 for i = 1:3, plot(n, fits(:, i), 'Color', cl{i}, 'DisplayName', names{i}); end
-yline(0.8*Q(1), '--', '80% pojemności początkowej', 'Color', S.red, 'HandleVisibility', 'off');
+yline(0.8*Q(1), '--', '80% pojemności początkowej', 'Color', S.red, 'LabelHorizontalAlignment', 'left', 'LabelVerticalAlignment', 'bottom', 'HandleVisibility', 'off');
 text(ntr + 3, 1.95, 'dane testowe', 'FontSize', 11, 'Color', [0.35 0.35 0.35]);
 xlabel('Numer cyklu'); ylabel('Pojemność [Ah]');
 legend('Location', 'southwest');

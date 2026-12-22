@@ -6,7 +6,7 @@ S = plot_style();
 root = fileparts(fileparts(mfilename('fullpath')));
 d = load(fullfile(root, 'results', 'e05_lifetime.mat'), 'Tall', 'Sum');
 Tall = d.Tall; Sum = d.Sum;
-strategies = {'STD_100','STD_90','LIFE','LIFE_ADAPT'};
+strategies = {'STD_100','STD_90','LIFE','LIFE_ADAPT','LIFE_PRO'};
 climates = {'opole','madryt','dubaj'};
 cname = @(c) climate_profile(c).name;
 num = @(x, n) strrep(sprintf(['%.' num2str(n) 'f'], x), '.', ',');
@@ -34,8 +34,9 @@ lg.Layout.Tile = 'south';
 save_fig(fig, 'e05_soh_trajectories');
 
 %% Składowe utraty pojemności
-fig = figure('Position', [60 60 1250 470]);
-k = 0; X = zeros(12, 3); lab = cell(1, 12);
+fig = figure('Position', [60 60 1450 500]);
+n = numel(climates)*numel(strategies);
+k = 0; X = zeros(n, 3); lab = cell(1, n);
 for c = 1:numel(climates)
     for s = 1:numel(strategies)
         k = k + 1;
@@ -48,7 +49,7 @@ pos = (1:k) + floor(((1:k) - 1)/numel(strategies));
 b = bar(pos, X, 'stacked', 'BarWidth', 0.8);
 b(1).FaceColor = S.orange; b(2).FaceColor = S.blue; b(3).FaceColor = S.red;
 yline(20, '--', 'granica 80% SOH', 'Color', S.red, 'LabelHorizontalAlignment', 'left', 'HandleVisibility', 'off');
-set(gca, 'XTick', pos, 'XTickLabel', lab, 'XTickLabelRotation', 0, 'FontSize', 11);
+set(gca, 'XTick', pos, 'XTickLabel', lab, 'XTickLabelRotation', 30, 'FontSize', 10);
 ylim([0 38]);
 for c = 1:numel(climates)
     xc = mean(pos((c - 1)*numel(strategies) + (1:numel(strategies))));
@@ -113,7 +114,7 @@ for m = 1:3
     set(gca, 'XTickLabel', cellfun(cname, climates, 'UniformOutput', false));
     ylabel(ylab{m}); title(ttl{m});
 end
-lg = legend('Orientation', 'horizontal');
+lg = legend('Orientation', 'horizontal', 'NumColumns', 5);
 lg.Layout.Tile = 'south';
 title(tl, 'Koszt strategii w 10-letniej eksploatacji', 'FontWeight', 'bold', 'FontSize', 14);
 save_fig(fig, 'e05_costs');

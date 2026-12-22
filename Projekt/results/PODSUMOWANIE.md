@@ -1,14 +1,14 @@
-# Podsumowanie wyników (wygenerowane przez run_all.m, 2026-12-20 14:07, MATLAB R2026b)
+# Podsumowanie wyników (wygenerowane przez run_all.m, 2026-12-22, MATLAB R2026b)
 
 Testy poprawności: wszystkie zaliczone
 
 ## E05. SOH po 10 latach [%]
 
-| klimat | STD-100 | STD-90 | LIFE | LIFE-ADAPT |
-|---|---:|---:|---:|---:|
-| opole | 81.1 | 85.0 | 87.9 | 87.6 |
-| madryt | 79.1 | 82.3 | 85.2 | 84.6 |
-| dubaj | 69.2 | 72.5 | 78.3 | 80.8 |
+| klimat | STD-100 | STD-90 | LIFE | LIFE-ADAPT | LIFE-PRO |
+|---|---:|---:|---:|---:|---:|
+| opole | 81.1 | 85.0 | 87.9 | 87.6 | 87.6 |
+| madryt | 79.1 | 82.3 | 85.2 | 84.6 | 84.6 |
+| dubaj | 69.2 | 72.5 | 78.3 | 80.8 | 81.3 |
 
 ## E06. Monte Carlo, Madryt: odsetek pakietów z SOH co najmniej 80%
 

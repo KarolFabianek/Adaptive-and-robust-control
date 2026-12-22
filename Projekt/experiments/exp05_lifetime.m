@@ -1,12 +1,12 @@
 function [Sum, Tall] = exp05_lifetime()
-%EXP05_LIFETIME  E05. Dziesięć lat eksploatacji: 4 strategie w 3 klimatach.
+%EXP05_LIFETIME  E05. Dziesięć lat eksploatacji: 5 strategii w 3 klimatach.
 %
 %   Główny wynik projektu: SOH po 10 latach oraz koszt jego utrzymania,
 %   czyli energia zarządzania termicznego, czas szybkiego ładowania i średni
 %   SOC (zapas zasięgu). Wykresy rysuje plot_e05 z pliku results/e05_lifetime.mat.
 P = bms_params();
 fprintf('\n=== E05: 10 lat eksploatacji ===\n');
-strategies = {'STD_100','STD_90','LIFE','LIFE_ADAPT'};
+strategies = {'STD_100','STD_90','LIFE','LIFE_ADAPT','LIFE_PRO'};
 climates = {'opole','madryt','dubaj'};
 Tall = struct();
 rows = {};

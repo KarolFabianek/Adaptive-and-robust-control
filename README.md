@@ -25,14 +25,9 @@ Czy bateria samochodu elektrycznego może po 10 latach zachować co najmniej 80%
 
 ## Sterowanie w trzech skalach czasu
 
-```mermaid
-flowchart LR
-  M["Miesiąc<br/>RLS i PI od SOH"] -->|"poziom ochrony λ"| D["Sesja i doba<br/>docelowy SOC, prąd, podgrzewanie"]
-  D -->|"wartości zadane"| S["1 sekunda<br/>GS-PI, obserwator, limity prądu"]
-  S -->|"prąd, chłodzenie"| B["Pakiet 96s50p<br/>1RC, ciepło, anoda, starzenie"]
-  B -->|"temperatura, napięcie"| S
-  B -->|"pojemność"| M
-```
+![Struktura układu sterowania](Projekt/figures/schemat_ukladu.png)
+
+![Model obiektu](Projekt/figures/schemat_modelu.png)
 
 ## Co wynika z projektu
 

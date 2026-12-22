@@ -21,6 +21,7 @@ if ~ok
 end
 
 if opts.quick, N = 10; else, N = 50; end
+make_diagrams();
 t = tic; exp01_model_maps();          czas('E01', t);
 t = tic; exp02_fast_charge();         czas('E02', t);
 t = tic; exp03_gain_scheduling();     czas('E03', t);
@@ -55,12 +56,12 @@ cleaner = onCleanup(@() fclose(fid));
 fprintf(fid, '# Podsumowanie wyników (wygenerowane przez run_all.m, %s, MATLAB R%s)\n\n', ...
     char(datetime('now', 'Format', 'yyyy-MM-dd HH:mm')), version('-release'));
 fprintf(fid, 'Testy poprawności: %s\n\n', tern(ok, 'wszystkie zaliczone', 'wykryto błędy, szczegóły w tests.csv'));
-fprintf(fid, '## E05. SOH po 10 latach [%%]\n\n| klimat | STD-100 | STD-90 | LIFE | LIFE-ADAPT |\n|---|---:|---:|---:|---:|\n');
+fprintf(fid, '## E05. SOH po 10 latach [%%]\n\n| klimat | STD-100 | STD-90 | LIFE | LIFE-ADAPT | LIFE-PRO |\n|---|---:|---:|---:|---:|---:|\n');
 S = rd('e05_lifetime_summary');
 for kl = {'opole', 'madryt', 'dubaj'}
     v = cellfun(@(s) S.SOH_10y_pct(strcmp(S.climate, kl{1}) & strcmp(S.strategy, s)), ...
-        {'STD_100', 'STD_90', 'LIFE', 'LIFE_ADAPT'});
-    fprintf(fid, '| %s | %.1f | %.1f | %.1f | %.1f |\n', kl{1}, v);
+        {'STD_100', 'STD_90', 'LIFE', 'LIFE_ADAPT', 'LIFE_PRO'});
+    fprintf(fid, '| %s | %.1f | %.1f | %.1f | %.1f | %.1f |\n', kl{1}, v);
 end
 fprintf(fid, '\n## E06. Monte Carlo, Madryt: odsetek pakietów z SOH co najmniej 80%%\n\n');
 st = rd('e06_monte_carlo_stats_madryt');

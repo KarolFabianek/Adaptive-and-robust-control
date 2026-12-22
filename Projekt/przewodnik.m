@@ -21,7 +21,7 @@ fprintf('\n  Dalej: panel (własne warunki), start_here (pojedyncze eksperymenty
 end
 
 %% 1
-function r_obiekt(P, S, k, ~)
+function r_obiekt(P, S, k, root)
 opis(k, 'Obiekt: co nagrzewa baterię', { ...
     'Pakiet 96s50p ma 4800 ogniw, 60,5 kWh i rezystancję 53,8 mOhm. Straty rosną z kwadratem prądu.'
     'Czujnik mierzy powierzchnię Ts. Rdzeń Tc jest cieplejszy, więc sterownik go estymuje.'
@@ -39,6 +39,7 @@ nexttile; plot((1:n)/60, X); yline(P.T_lim, '--', '40°C', 'Color', S.red);
 xlabel('Czas [min]'); ylabel('Temperatura [°C]'); legend('rdzeń T_c', 'powierzchnia T_s', 'Location', 'northwest');
 title('Ładowanie 300 A bez chłodzenia');
 t40 = find(X(:, 1) > P.T_lim, 1)/60;
+obraz(k, root, 'schemat_modelu');
 wniosek(sprintf('Przy 300 A powstaje %.1f kW ciepła. Bez chłodzenia rdzeń przekracza 40°C po %.1f min.', 300^2*R/1000, t40));
 end
 
@@ -85,11 +86,12 @@ wniosek(sprintf('Postój w 35°C zabiera %.0f%% pojemności przy SOC 100%% i %.0
 end
 
 %% 4
-function r_gs(P, S, k, ~)
+function r_gs(P, S, k, root)
 opis(k, 'Gain scheduling: regulator zmienia nastawy z punktem pracy', { ...
     'Odbiór ciepła to Gcool u (Ts - Tchill). Gdy powierzchnia stygnie, wzmocnienie obiektu maleje.'
     'Stały regulator PI zwalnia. Harmonogram mnoży nastawy przez k = 17 K/(Ts - Tchill), od 1 do 3.'
     'To adaptacja w torze otwartym: zmiana jest znana z fizyki, więc nie trzeba jej estymować.'});
+obraz(k, root, 'schemat_ukladu');
 rho = 3:0.25:20; kk = zeros(size(rho));
 for i = 1:numel(rho), [~, ~, kk(i)] = gs_gains(P, P.T_chill + rho(i), 1); end
 okno(k, 'Gain scheduling');
