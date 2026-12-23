@@ -27,7 +27,7 @@ tr = n <= ntr; te = ~tr;
 zs = 0.2:0.01:3.0;
 rm = zeros(size(zs)); rmt = rm;
 for i = 1:numel(zs)
-    [Q0, b, rm(i)] = fitz(n, Q, tr, zs(i));
+    [Q0, b, rm(i)] = fit_power_law(n, Q, tr, zs(i));
     rmt(i) = sqrt(mean((Q(te) - (Q0 - b*n(te).^zs(i))).^2));
 end
 [~, ib] = min(rm);
@@ -38,7 +38,7 @@ names = {sprintf('dopasowane z = %s', num_pl(z_best, 2)), ...
 rows = zeros(3, 5);
 fits = zeros(numel(n), 3);
 for i = 1:3
-    [Q0, b, rtr] = fitz(n, Q, tr, cases(i));
+    [Q0, b, rtr] = fit_power_law(n, Q, tr, cases(i));
     fits(:, i) = Q0 - b*n.^cases(i);
     rte = sqrt(mean((Q(te) - fits(te, i)).^2));
     rows(i, :) = [cases(i), Q0, b, rtr, rte];
@@ -73,7 +73,7 @@ title('Błąd modelu w funkcji wykładnika z');
 save_fig(fig, 'e08_nasa_B0005');
 end
 
-function [Q0, b, r] = fitz(n, Q, tr, z)
+function [Q0, b, r] = fit_power_law(n, Q, tr, z)
 % Metoda najmniejszych kwadratów dla Q = Q0 - b n^z przy ustalonym z
 X = [ones(nnz(tr), 1), -n(tr).^z];
 th = X\Q(tr);

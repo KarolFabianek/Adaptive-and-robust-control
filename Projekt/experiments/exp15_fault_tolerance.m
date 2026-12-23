@@ -53,7 +53,7 @@ for c = 1:4
 end
 R = cell2table(rows, 'VariableNames', {'controller','Tc_max_mean_C','Tc_max_worst_C','share_above_36_5C_pct','share_above_40C_pct','t_charge_median_min','t_charge_worst_min'});
 save_csv(R, 'e15_random_faults');
-D = table(N, 100*mean(~isnan(det)), median(det, 'omitnan'), prctl(det(~isnan(det)), 0.95), 100*mean(fa(:, 2)), mean(abs(err)), ...
+D = table(N, 100*mean(~isnan(det)), median(det, 'omitnan'), percentile(det(~isnan(det)), 0.95), 100*mean(fa(:, 2)), mean(abs(err)), ...
     'VariableNames', {'N','detected_pct','t_detect_median_s','t_detect_p95_s','false_alarm_healthy_pct','theta_abs_error_mean'});
 save_csv(D, 'e15_diagnosis');
 disp(R); disp(D);
@@ -96,7 +96,7 @@ xlabel('T_{c,max} [°C]'); ylabel('Odsetek przypadków [%]'); title(sprintf('Dys
 save_fig(fig, 'e15_fault_tolerance');
 end
 
-function v = prctl(x, p)
+function v = percentile(x, p)
 x = sort(x);
 v = x(max(1, ceil(p*numel(x))));
 end

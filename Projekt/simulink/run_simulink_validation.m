@@ -29,7 +29,7 @@ simp.T_heat = -1e9;
 if cfg.precond, simp.T_heat = P.T_precond; end
 % Harmonogram GS jako tablica na gęstej siatce (błąd interpolacji poniżej 1e-3)
 simp.gs_rho_bp = -10:0.02:60;
-simp.gs_k_tab = arrayfun(@(r) gs_k(P, r), simp.gs_rho_bp);
+simp.gs_k_tab = arrayfun(@(r) gs_multiplier(P, r), simp.gs_rho_bp);
 
 load_system(fullfile(here, [model '.slx']));
 try
@@ -90,6 +90,6 @@ title('Prąd ładowania');
 save_fig(fig, sprintf('e09_simulink_vs_matlab_%dC', Ta));
 end
 
-function k = gs_k(P, rho)
+function k = gs_multiplier(P, rho)
 [~, ~, k] = gs_gains(P, P.T_chill + rho, true);
 end

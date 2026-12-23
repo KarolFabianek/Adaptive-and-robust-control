@@ -34,19 +34,19 @@ add_block('simulink/Sources/Constant', [model '/Ta'], 'Value', 'simp.Ta', 'Posit
 add_block('simulink/Sources/Constant', [model '/SOH'], 'Value', 'simp.SOH0', 'Position', [30 400 90 430]);
 
 %% Stany (Unit Delay)
-ud(model, 'x[k]',      'simp.x0',    [160 60 200 100]);
-ud(model, 'z[k]',      '0',          [560 470 600 510]);
-ud(model, 'Tc_hat[k]', 'simp.T0',    [160 180 200 220]);
-ud(model, 'S[k]',      '[0; 0; 0]',    [1200 520 1240 560]);
+add_unit_delay(model, 'x[k]',      'simp.x0',    [160 60 200 100]);
+add_unit_delay(model, 'z[k]',      '0',          [560 470 600 510]);
+add_unit_delay(model, 'Tc_hat[k]', 'simp.T0',    [160 180 200 220]);
+add_unit_delay(model, 'S[k]',      '[0; 0; 0]',    [1200 520 1240 560]);
 
 %% MATLAB Function: regulator ładowania
-mlfb(model, 'Regulator ładowania CC-CV', ...
+add_matlab_function(model, 'Regulator ładowania CC-CV', ...
     {'function I_pack = fcn(x, Tc_hat, SOH_hat, P, cfg, simp)'
      '% Warstwowy limit prądu: CC-CV, nadzór termiczny, potencjał anody'
      'I_pack = charge_controller(P, cfg, true, x(3), simp.soc_target, Tc_hat, x(4), SOH_hat, simp.dt);'}, ...
     {'P', 'cfg', 'simp'}, [300 40 470 120]);
 
-mlfb(model, 'Estymata strat cieplnych', ...
+add_matlab_function(model, 'Estymata strat cieplnych', ...
     {'function Qgen_hat = fcn(I_pack, x, Tc_hat, SOH_hat, P)'
      '[R0, R1] = cell_resistance(P, Tc_hat, x(3), SOH_hat);'
      'Qgen_hat = P.ns*P.np*(I_pack/P.np)^2*(R0 + R1);'}, ...
@@ -63,7 +63,7 @@ add_block('simulink/Lookup Tables/1-D Lookup Table', [model '/Harmonogram GS k(r
 add_block('simulink/Math Operations/Gain', [model '/Kp0'], 'Gain', 'P.Kp', 'Position', [610 280 660 310]);
 add_block('simulink/Math Operations/Gain', [model '/Ki0'], 'Gain', 'P.Ki', 'Position', [610 330 660 360]);
 
-mlfb(model, 'Regulator chłodzenia PI', ...
+add_matlab_function(model, 'Regulator chłodzenia PI', ...
     {'function [u, z_next] = fcn(Kp, Ki, z, Tc_hat, Qgen_hat, P, cfg, simp)'
      '% Działanie odwrotne, anti-windup przez całkowanie warunkowe'
      'if Tc_hat < simp.T_heat'
@@ -81,15 +81,15 @@ mlfb(model, 'Regulator chłodzenia PI', ...
     {'P', 'cfg', 'simp'}, [740 290 920 400]);
 
 %% Pakiet, obserwator, starzenie
-mlfb(model, 'Pakiet 96s50p', ...
+add_matlab_function(model, 'Pakiet 96s50p', ...
     {'function [x_next, y] = fcn(x, I_pack, u, Ta, SOH, P, simp)'
      '[x_next, y] = pack_step(P, x, I_pack, u, Ta, simp.dt, SOH);'}, ...
     {'P', 'simp'}, [980 40 1160 160]);
-mlfb(model, 'Obserwator Tc', ...
+add_matlab_function(model, 'Obserwator Tc', ...
     {'function Tc_hat_next = fcn(Tc_hat, x_next, Qgen_hat, P, simp)'
      'Tc_hat_next = core_observer(P, Tc_hat, x_next(2), Qgen_hat, simp.dt);'}, ...
     {'P', 'simp'}, [1000 200 1140 270]);
-mlfb(model, 'Starzenie', ...
+add_matlab_function(model, 'Starzenie', ...
     {'function S_next = fcn(S, x, x_next, y, P, simp)'
      's = aging_stress(P, 0.5*(x(1) + x_next(1)), x(3), y(6), y(7), simp.dt);'
      'S_next = S(:) + s(:);'}, ...
@@ -103,11 +103,11 @@ add_block('simulink/Logic and Bit Operations/Compare To Constant', [model '/SOC 
 add_block('simulink/Sinks/Stop Simulation', [model '/Stop'], 'Position', [1410 560 1440 590]);
 
 %% Zapis i podgląd
-tw(model, 'log_x', [1300 40 1360 70]);
-tw(model, 'log_y', [1300 100 1360 130]);
-tw(model, 'log_I', [560 60 620 90]);
-tw(model, 'log_u', [1000 520 1060 550]);
-tw(model, 'log_S', [1300 400 1360 430]);
+add_to_workspace(model, 'log_x', [1300 40 1360 70]);
+add_to_workspace(model, 'log_y', [1300 100 1360 130]);
+add_to_workspace(model, 'log_I', [560 60 620 90]);
+add_to_workspace(model, 'log_u', [1000 520 1060 550]);
+add_to_workspace(model, 'log_S', [1300 400 1360 430]);
 add_block('simulink/Sinks/Scope', [model '/Temperatury i SOC'], 'NumInputPorts', '1', 'Position', [1300 160 1340 200]);
 
 %% Połączenia
@@ -169,17 +169,17 @@ close_system(model, 0);
 fprintf('   model Simulink zapisany: %s\n', f);
 end
 
-function ud(model, name, ic, pos)
+function add_unit_delay(model, name, ic, pos)
 add_block('simulink/Discrete/Unit Delay', [model '/' name], 'InitialCondition', ic, ...
     'SampleTime', 'simp.dt', 'Position', pos);
 end
 
-function tw(model, name, pos)
+function add_to_workspace(model, name, pos)
 add_block('simulink/Sinks/To Workspace', [model '/' name], 'VariableName', name, ...
     'SaveFormat', 'Array', 'Position', pos);
 end
 
-function mlfb(model, name, code, params, pos)
+function add_matlab_function(model, name, code, params, pos)
 blk = [model '/' name];
 add_block('simulink/User-Defined Functions/MATLAB Function', blk, 'Position', pos);
 rt = sfroot;

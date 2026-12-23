@@ -2,11 +2,11 @@ function make_overview()
 %MAKE_OVERVIEW  Plansza z najważniejszymi wynikami i animacja 10 lat w Dubaju.
 S = plot_style();
 root = fileparts(fileparts(mfilename('fullpath')));
-rd = @(n) readtable(fullfile(root, 'results', [n '.csv']), 'TextType', 'char');
-E5 = rd('e05_lifetime_summary'); E11 = rd('e11_parking_protection');
-E2 = rd('e02_fast_charge'); E6 = rd('e06_monte_carlo_stats_madryt'); E13 = rd('e13_service_life');
+read_result = @(n) readtable(fullfile(root, 'results', [n '.csv']), 'TextType', 'char');
+E5 = read_result('e05_lifetime_summary'); E11 = read_result('e11_parking_protection');
+E2 = read_result('e02_fast_charge'); E6 = read_result('e06_monte_carlo_stats_madryt'); E13 = read_result('e13_service_life');
 pl = @num_pl;
-sel = @(T, c, s) T(strcmp(T.climate, c) & strcmp(T.strategy, s), :);
+select_row = @(T, c, s) T(strcmp(T.climate, c) & strcmp(T.strategy, s), :);
 key = {'STD_100','STD_90','LIFE','LIFE_ADAPT','LIFE_PRO'};
 clim = {'opole','madryt','dubaj'};
 
@@ -14,7 +14,7 @@ fig = figure('Position', [40 40 1500 900]);
 tl = tiledlayout(3, 4, 'TileSpacing', 'loose', 'Padding', 'loose');
 title(tl, 'Bateria, która po 10 latach zachowuje ponad 80% pojemności', 'FontWeight', 'bold', 'FontSize', 20, 'Color', S.navy);
 a = E2(strcmp(E2.strategy, 'STD_90') & E2.Ta_C == 0, :); b = E2(strcmp(E2.strategy, 'LIFE') & E2.Ta_C == 0, :);
-p = sel(E11, 'dubaj', 'LIFE_PRO'); q = sel(E5, 'dubaj', 'STD_100');
+p = select_row(E11, 'dubaj', 'LIFE_PRO'); q = select_row(E5, 'dubaj', 'STD_100');
 k1 = E6.P_meet_80_pct(strcmp(E6.strategy, 'STD_90')); k2 = E6.P_meet_80_pct(strcmp(E6.strategy, 'LIFE_ADAPT'));
 card = {[pl(p.SOH_10y_pct, 1) '%'], 'SOH po 10 latach w Dubaju', ['LIFE-PRO, typowy BMS: ' pl(q.SOH_10y_pct, 1) '%'], S.purple
         [pl(b.t_charge_min, 0) ' min'], 'ładowanie od 20 do 80% przy 0°C', ['LIFE, typowy BMS: ' pl(a.t_charge_min, 0) ' min'], S.blue
@@ -30,23 +30,23 @@ nexttile([2 2]); hold on
 Y = zeros(3, 5); L = Y;
 for c = 1:3
     for s = 1:5
-        if s < 5, r = sel(E5, clim{c}, key{s}); else, r = sel(E11, clim{c}, key{s}); end
-        Y(c, s) = 100 - r.SOH_10y_pct; L(c, s) = sel(E13, clim{c}, key{s}).years_to_80pct;
+        if s < 5, r = select_row(E5, clim{c}, key{s}); else, r = select_row(E11, clim{c}, key{s}); end
+        Y(c, s) = 100 - r.SOH_10y_pct; L(c, s) = select_row(E13, clim{c}, key{s}).years_to_80pct;
     end
 end
-bars(Y, S, key, 1, inf);
+grouped_bars(Y, S, key, 1, inf);
 yline(20, '--', 'Color', S.red, 'DisplayName', 'granica');
 ylim([0 40]); ylabel('Utrata pojemności [%]'); title('Utrata pojemności po 10 latach (granica 20%)');
 legend('Location', 'northwest', 'NumColumns', 3);
 nexttile([2 2]); hold on
-bars(L, S, key, 1, 25);
+grouped_bars(L, S, key, 1, 25);
 yline(10, '--', 'Color', S.red);
 ylim([0 28]); ylabel('Lata'); title('Czas do spadku pojemności do 80% (wymaganie 10 lat)');
 save_fig(fig, 'przeglad_wynikow');
 
 %% Animacja
 M = cell(1, 3); kk = {'STD_100', 'LIFE_ADAPT', 'LIFE_PRO'};
-for k = 1:3, M{k} = rd(['e05_monthly_dubaj_' kk{k}]); end
+for k = 1:3, M{k} = read_result(['e05_monthly_dubaj_' kk{k}]); end
 fig = figure('Position', [40 40 960 460], 'Color', 'w');
 try theme(fig, 'light'); catch, end
 tl = tiledlayout(1, 5, 'TileSpacing', 'compact', 'Padding', 'compact');
@@ -87,7 +87,7 @@ close(fig);
 fprintf('   animacja: figures/animacja_10_lat.gif\n');
 end
 
-function bars(Z, S, key, dec, cap)
+function grouped_bars(Z, S, key, dec, cap)
 b = bar(Z, 0.86, 'EdgeColor', 'w');
 for s = 1:numel(key)
     b(s).FaceColor = S.col(key{s}); b(s).DisplayName = S.short(key{s});

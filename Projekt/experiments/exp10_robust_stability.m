@@ -96,11 +96,11 @@ end
 
 function A = closed_loop(P, rho, u0, g, d)
 [Kp, Ki] = gs_gains(P, P.T_chill + rho, g);
-[a, b] = plant(P, rho, u0, d);
+[a, b] = plant_matrices(P, rho, u0, d);
 A = [a(:, 1:2), a(:, 3) + b*Kp, b; 0 0 Ki 0];
 end
 
-function [a, b, c] = plant(P, rho, u0, d)
+function [a, b, c] = plant_matrices(P, rho, u0, d)
 % d: względne odchyłki Gcs, Gcool, pojemności cieplnych i Gamb
 Gcs = P.Gcs*(1 + d(1)); Gco = P.Gcool*(1 + d(2));
 Cc = P.Cc*(1 + d(3)); Cs = P.Cs*(1 + d(3)); Ga = P.Gamb*(1 + d(4));
@@ -116,7 +116,7 @@ end
 
 function L = loop_tf(P, rho, u0, g, d, w)
 [Kp, Ki] = gs_gains(P, P.T_chill + rho, g);
-[a, b, c] = plant(P, rho, u0, d);
+[a, b, c] = plant_matrices(P, rho, u0, d);
 L = zeros(size(w));
 for k = 1:numel(w)
     s = 1i*w(k);
@@ -152,15 +152,15 @@ for it = 1:5000
     X = sum(E.*reshape(x, 1, 1, n), 3);
     [v, e] = eig(X, 'vector');
     if e(1) < 1e-3
-        y = v(:, 1); c = -quad(E, y, y); val = 1e-3 - e(1);
+        y = v(:, 1); c = -quad_form(E, y, y); val = 1e-3 - e(1);
     elseif e(4) > 1e3
-        y = v(:, 4); c = quad(E, y, y); val = e(4) - 1e3;
+        y = v(:, 4); c = quad_form(E, y, y); val = e(4) - 1e3;
     else
         F = pagemtimes(X, B); F = F + pagetranspose(F) + 2*al*X;
         ev = squeeze(max(pageeig(F), [], 1)); [val, m] = max(ev);
         if val < 0, Pb = R'*X*R; ok = true; return, end
         [v, ~] = eig((F(:,:,m) + F(:,:,m)')/2, 'vector'); y = v(:, end);
-        c = 2*quad(E, y, B(:,:,m)*y) + 2*al*quad(E, y, y);
+        c = 2*quad_form(E, y, B(:,:,m)*y) + 2*al*quad_form(E, y, y);
     end
     q = sqrt(c'*H*c); a = val/q;
     if a >= 1, return, end
@@ -170,7 +170,7 @@ for it = 1:5000
 end
 end
 
-function c = quad(E, y, z)
+function c = quad_form(E, y, z)
 c = squeeze(pagemtimes(pagemtimes(y', E), z));
 end
 

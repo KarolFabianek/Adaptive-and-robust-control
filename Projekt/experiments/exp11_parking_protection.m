@@ -49,7 +49,7 @@ fig = figure('Position', [60 60 1300 800]);
 tl = tiledlayout(2, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
 title(tl, 'Ochrona baterii na postoju, Dubaj', 'FontWeight', 'bold', 'FontSize', 14);
 nexttile; hold on
-shade([7.5 17], [20 45], S.grey);
+shade_interval([7.5 17], [20 45], S.grey);
 text(12.25, 21.2, 'postój bez ładowarki', 'HorizontalAlignment', 'center', 'FontSize', 10, 'Color', S.grey*0.7);
 plot(Day.LIFE_PRO(:,1)/3600, Day.LIFE_PRO(:,2), ':', 'Color', S.grey, 'DisplayName', 'otoczenie');
 for s = {'LIFE_ADAPT', 'LIFE_PRO'}
@@ -60,7 +60,7 @@ xlim([0 24]); ylim([20 45]); xticks(0:4:24);
 xlabel('Godzina'); ylabel('Temperatura [°C]'); title('Temperatura rdzenia w lipcu');
 legend('Location', 'northwest');
 nexttile; hold on
-shade([7.5 17], [20 80], S.grey);
+shade_interval([7.5 17], [20 80], S.grey);
 for s = {'LIFE_ADAPT', 'LIFE_PRO'}
     plot(Day.(s{1})(:,1)/3600, 100*Day.(s{1})(:,8), 'Color', S.col(s{1}), 'DisplayName', S.short(s{1}));
 end
@@ -87,6 +87,6 @@ title('Dobór progu chłodzenia postojowego');
 save_fig(fig, 'e11_parking_protection');
 end
 
-function shade(x, y, c)
+function shade_interval(x, y, c)
 fill(x([1 2 2 1]), y([1 1 2 2]), c, 'FaceAlpha', 0.12, 'EdgeColor', 'none', 'HandleVisibility', 'off');
 end
