@@ -117,6 +117,28 @@ res(end+1,:) = {'T17 awaria 90% chłodzenia, ADAPT utrzymuje rdzeń do 36,5°C',
 [q, ~] = simulate_fault(P, P, 'GS_SAFE', struct('theta', 1));
 res(end+1,:) = {'T18 bez awarii brak alarmu i ten sam czas ładowania', isnan(r.t_detect_s) && r.t_min == q.t_min, sprintf('%.1f min', r.t_min)};
 
+%% T19: starzenie kalendarzowe proporcjonalne do modelu Schmalstiega i in. (2014)
+ratio = zeros(4, 3);
+Tt = [5 25 35 45]; St = [0.3 0.5 0.9];
+for i = 1:4
+    for j = 1:3
+        s = aging_stress(P, Tt(i), St(j), 0, 0, 3650*86400);
+        Us = ocv_nmc(P, St(j));
+        ratio(i, j) = P.k_cal*s(1)^P.z_cal/((7.543*Us - 23.75)*1e6*exp(-6976/(Tt(i) + 273.15))*3650^0.75);
+    end
+end
+dr = max(ratio(:))/min(ratio(:)) - 1;
+res(end+1,:) = {'T19 starzenie kalendarzowe proporcjonalne do Schmalstiega', dr < 0.01, sprintf('stosunek %.3f, rozrzut %.1e', mean(ratio(:)), dr)};
+
+%% T20: pomiar pojemności nieobciążony, błąd czujnika prądu przenosi się wprost
+rs = RandStream('mt19937ar', 'Seed', 20);
+sn = P.sensor;
+m0 = mean(arrayfun(@(k) capacity_estimator(P, 0.9, rs, sn), 1:400));
+sn.bias_I = 0.02;
+m2 = mean(arrayfun(@(k) capacity_estimator(P, 0.9, rs, sn), 1:400));
+res(end+1,:) = {'T20 pomiar pojemności nieobciążony, błąd prądu 2% daje 2% SOH', abs(m0 - 0.9) < 0.002 && abs(m2/m0 - 1.02) < 0.002, ...
+    sprintf('%.4f i %.4f', m0, m2)};
+
 ok = all(cell2mat(res(:,2)));
 for k = 1:size(res, 1)
     if res{k,2}, tag = '[OK]  '; else, tag = '[BŁĄD]'; end

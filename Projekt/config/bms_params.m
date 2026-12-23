@@ -89,11 +89,14 @@ P.std_C  = [0.05 0.10 0.30 0.70 1.71 1.71 0.50 0.0];
 % Utrata pojemności jest sumą trzech składowych: Q_cal + Q_cyc + Q_pl.
 % Kalendarzowa: Q_cal = k_cal t_eq^z_cal, t_eq w dniach przy 25°C i SOC 50%.
 % Cykliczna:    Q_cyc = k_cyc FEC_eq^z_cyc, FEC_eq to ważona liczba cykli.
+% Czynniki stresu mnożą utratę pojemności, więc czas zastępczy rośnie o f^(1/z).
 P.T_ref_aging = 25;     % [L] temperatura odniesienia [°C]
 P.z_cal   = 0.75;       % [L] wykładnik czasu (Schmalstieg i in. 2014)
-P.k_cal   = 0.09/3650^0.75; % [Z] 9% utraty po 10 latach w 25°C przy SOC 50%
-P.Ea_cal  = 55e3;       % [L] energia aktywacji starzenia kalendarzowego [J/mol]
-P.alpha_V = 1.79;       % [L] wpływ napięcia, 2,2 razy szybciej przy SOC 100% niż 50% [1/V]
+P.k_cal   = 0.09/3650^0.75; % [Z] 9% po 10 latach w 25°C przy SOC 50%, 0,62 wartości dla starszego ogniwa Sanyo (Schmalstieg 2014)
+P.Ea_cal  = 58e3;       % [L] energia aktywacji utraty pojemności, 6976 K razy R (Schmalstieg 2014) [J/mol]
+P.cal_a   = 7.543;      % [L] wpływ napięcia (7,543 U - 23,75), 1,74 razy szybciej przy SOC 100% niż 50% (Schmalstieg 2014) [1/V]
+P.cal_b   = 23.75;      % [L] wyraz wolny wpływu napięcia (Schmalstieg 2014) [-]
+P.kV_cal  = 1;          % [Z] wykładnik wpływu napięcia, 1 to model źródłowy, zmieniany w E14 [-]
 P.z_cyc   = 0.5;        % [L] wykładnik liczby cykli
 P.k_cyc   = 0.12/sqrt(1000); % [Z] 12% utraty po 1000 cyklach w 25°C przy 1C
 P.Ea_cyc  = 30e3;       % [L] energia aktywacji wzrostu SEI (Waldmann 2014) [J/mol]

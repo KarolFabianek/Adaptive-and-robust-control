@@ -5,14 +5,14 @@ function T = exp14_sensitivity()
 P = bms_params();
 S = plot_style();
 fprintf('\n=== E14: analiza wrażliwości (Madryt) ===\n');
-q = {'starzenie kalendarzowe \pm30%',   @(P, s) f(P, 'k_cal', 1 + 0.3*s)
-     'starzenie cykliczne \pm30%',      @(P, s) f(P, 'k_cyc', 1 + 0.3*s)
-     'energia aktywacji \pm10%',        @(P, s) f(P, 'Ea_cal', 1 + 0.1*s)
-     'wpływ napięcia \pm30%',           @(P, s) f(P, 'alpha_V', 1 + 0.3*s)
+q = {'starzenie kalendarzowe \pm30%',   @(P, s) scale_param(P, 'k_cal', 1 + 0.3*s)
+     'starzenie cykliczne \pm30%',      @(P, s) scale_param(P, 'k_cyc', 1 + 0.3*s)
+     'energia aktywacji \pm10%',        @(P, s) scale_param(P, 'Ea_cal', 1 + 0.1*s)
+     'wpływ napięcia \pm30%',           @(P, s) scale_param(P, 'kV_cal', 1 + 0.3*s)
      'temperatura klimatu \pm4 K',      @(P, s) P
-     'przebieg dzienny \pm50%',         @(P, s) f(P, 'km_per_day', 1 + 0.5*s)
+     'przebieg dzienny \pm50%',         @(P, s) scale_param(P, 'km_per_day', 1 + 0.5*s)
      'szybkie ładowania 0 albo 8/mies.', @(P, s) setfield(P, 'dc_per_month', 4 + 4*s)
-     'litowanie \times0,5 albo \times2', @(P, s) f(P, 'k_pl', 2^s)};
+     'litowanie \times0,5 albo \times2', @(P, s) scale_param(P, 'k_pl', 2^s)};
 strategies = {'STD_90', 'LIFE_ADAPT'};
 n = size(q, 1); H = zeros(n, 2, 2); H0 = zeros(1, 2);
 for j = 1:2
@@ -57,6 +57,6 @@ legend(h, {'mniejsza wartość', 'większa wartość'}, 'Location', 'southeast')
 save_fig(fig, 'e14_sensitivity');
 end
 
-function P = f(P, n, k)
+function P = scale_param(P, n, k)
 P.(n) = P.(n)*k;
 end
