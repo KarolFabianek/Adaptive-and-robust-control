@@ -120,6 +120,14 @@ P.Ki_lam   = 1.5;       % [Z] wzmocnienie całkujące pętli SOH na miesiąc
 P.sigma_soh_meas = 0.005; % [Z] odchylenie standardowe pomiaru pojemności [-]
 P.rls_lambda = 0.85;    % [Z] współczynnik zapominania estymatora SOH [-]
 
+%% Pomiar pojemności w BMS z ładunku i OCV (capacity_estimator, E16)
+P.sensor.n_win   = 8;     % [Z] okna ładowania z postojem przed i po w miesiącu
+P.sensor.soc1    = 0.30;  % [Z] SOC przed ładowaniem
+P.sensor.soc2    = 0.80;  % [Z] SOC po ładowaniu
+P.sensor.sigma_U = 0.005; % [L] odchylenie pomiaru napięcia ogniwa [V]
+P.sensor.bias_I  = 0;     % [Z] błąd wzmocnienia czujnika prądu [-]
+P.sensor.sigma_I = 0.005; % [Z] odchylenie błędu całki prądu w oknie [-]
+
 %% Wielkości pochodne
 P = bms_derive(P);
 end

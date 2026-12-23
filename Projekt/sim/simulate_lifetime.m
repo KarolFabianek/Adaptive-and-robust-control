@@ -8,6 +8,7 @@ function [T, info] = simulate_lifetime(P, strategy, climate, opts, Pc)
 %     opts.seed    ziarno szumu pomiaru SOH (domyślnie 1)
 %     opts.dT_amb  przesunięcie temperatury klimatu [K] (domyślnie 0)
 %     opts.years   horyzont [lata] (domyślnie P.years)
+%     opts.sensor  czujniki pomiaru pojemności, [] to pomiar idealny (capacity_estimator)
 %     opts.mod     funkcja cfg = mod(cfg) zmieniająca strategię (E12)
 %     Pc           parametry modelu znane regulatorom (domyślnie P)
 %
@@ -24,6 +25,7 @@ if nargin < 5, Pc = P; end
 if ~isfield(opts, 'seed'), opts.seed = 1; end
 if ~isfield(opts, 'dT_amb'), opts.dT_amb = 0; end
 if ~isfield(opts, 'years'), opts.years = P.years; end
+if ~isfield(opts, 'sensor'), opts.sensor = []; end
 
 C = climate_profile(climate);
 if ~isfield(opts, 'mod'), opts.mod = @(c) c; end
@@ -57,7 +59,7 @@ for m = 1:n_m
 
     % Pomiar pojemności przez BMS i nadrzędna pętla SOH
     t_y = m/12;
-    SOH_meas = A.SOH + P.sigma_soh_meas*randn(rs);
+    SOH_meas = capacity_estimator(P, A.SOH, rs, opts.sensor);
     [sup, lam] = soh_supervisor(Pc, sup, SOH_meas, t_y);
     if cfg.adaptive
         cfg = opts.mod(apply_lambda(Pc, cfg, lam));
