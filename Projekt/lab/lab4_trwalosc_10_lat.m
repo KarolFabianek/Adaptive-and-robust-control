@@ -39,3 +39,7 @@ grid on; ylabel('SOH [%]'); xlabel('Czas eksploatacji [lata]'); legend('SOH', 't
 % Z2. Ustaw P.SOH_target_10y = 0.85 dla Dubaju. Czy cel jest osiągalny i co oznacza lambda = 1?
 % Z3. Zmniejsz P.Ki_lam do 0.3. Jak zmieniają się przeregulowanie i czas reakcji pętli?
 % Z4. Zwiększ P.km_per_day do 80. Która składowa starzenia rośnie najbardziej?
+% Z5. Zamień idealny pomiar SOH na pomiar w BMS z błędem czujnika prądu +2%:
+%     sn = P.sensor; sn.bias_I = 0.02;
+%     simulate_lifetime(P, 'LIFE_ADAPT', 'dubaj', struct('sensor', sn))
+%     Dlaczego pętla przestaje spełniać wymaganie, choć według BMS je spełnia?

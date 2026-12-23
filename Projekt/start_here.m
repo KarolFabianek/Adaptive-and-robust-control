@@ -2,7 +2,7 @@
 root = bms_setup();
 fprintf('\n  Sterowanie ładowaniem i temperaturą baterii pojazdu elektrycznego\n');
 fprintf('  -----------------------------------------------------------------\n');
-fprintf('   0  run_all                    cały projekt: testy i eksperymenty E01 do E15\n');
+fprintf('   0  run_all                    cały projekt: testy i eksperymenty E01 do E17\n');
 fprintf('   1  run_tests                  testy poprawności\n');
 fprintf('   2  exp01_model_maps           charakterystyki modelu i mapy starzenia\n');
 fprintf('   3  exp02_fast_charge          szybkie ładowanie, 6 strategii w 6 temperaturach\n');
@@ -19,15 +19,18 @@ fprintf('  13  exp12_ablation             wkład kolejnych mechanizmów ochrony\
 fprintf('  14  exp13_service_life         czas do 80%% SOH i koszt na 100 km\n');
 fprintf('  15  exp14_sensitivity          wrażliwość na parametry i użytkowanie\n');
 fprintf('  16  exp15_fault_tolerance      awaria chłodzenia, sterowanie odporne i adaptacyjne\n');
-fprintf('  17  panel                      interaktywny panel\n');
-fprintf('  18  przewodnik                 cały projekt krok po kroku z wyjaśnieniami\n');
-fprintf('  19  make_diagrams              schematy układu sterowania i modelu pakietu\n\n');
+fprintf('  17  exp16_soh_estimation       pomiar pojemności w BMS i błąd czujnika prądu\n');
+fprintf('  18  exp17_aging_literature     model starzenia na tle literatury i danych flotowych\n');
+fprintf('  19  panel                      interaktywny panel\n');
+fprintf('  20  przewodnik                 cały projekt krok po kroku z wyjaśnieniami\n');
+fprintf('  21  make_diagrams              schematy układu sterowania i modelu pakietu\n\n');
 wybor = input('  Numer eksperymentu (Enter oznacza 0): ');
 if isempty(wybor), wybor = 0; end
 lista = {@run_all, @run_tests, @exp01_model_maps, @exp02_fast_charge, @exp03_gain_scheduling, ...
          @exp04_charge_temperature, @exp05_lifetime, @exp06_monte_carlo, @exp07_rls_identification, ...
          @exp08_nasa_validation, @run_simulink_validation, @exp10_robust_stability, @exp11_parking_protection, ...
-         @exp12_ablation, @exp13_service_life, @exp14_sensitivity, @exp15_fault_tolerance, @panel, @przewodnik, @make_diagrams};
+         @exp12_ablation, @exp13_service_life, @exp14_sensitivity, @exp15_fault_tolerance, @exp16_soh_estimation, ...
+         @exp17_aging_literature, @panel, @przewodnik, @make_diagrams};
 if ~isscalar(wybor) || wybor ~= round(wybor) || wybor < 0 || wybor >= numel(lista)
     error('start_here:numer', 'Podaj liczbę całkowitą od 0 do %d.', numel(lista) - 1);
 end

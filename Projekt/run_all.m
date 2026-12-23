@@ -1,5 +1,5 @@
 function run_all(opts)
-%RUN_ALL  Uruchamia cały projekt: testy, eksperymenty E01 do E15 i podsumowanie.
+%RUN_ALL  Uruchamia cały projekt: testy, eksperymenty E01 do E17 i podsumowanie.
 %
 if nargin < 1, opts = struct(); end
 if ~isfield(opts, 'quick'), opts.quick = 0; end
@@ -32,7 +32,12 @@ t = tic; exp07_rls_identification();  czas('E07', t);
 t = tic; exp08_nasa_validation();     czas('E08', t);
 if opts.simulink
     if license('test', 'Simulink') && ~isempty(ver('simulink'))
-        t = tic; run_simulink_validation(0); czas('E09', t);
+        t = tic;
+        try
+            run_simulink_validation(0); czas('E09', t);
+        catch err
+            warning('run_all:simulink', 'E09 pominięty, Simulink nie uruchomił się: %s', err.message);
+        end
     else
         fprintf(2, 'Simulink nie jest zainstalowany, eksperyment E09 pominięty.\n');
     end
@@ -43,6 +48,8 @@ t = tic; exp12_ablation();            czas('E12', t);
 t = tic; exp13_service_life();        czas('E13', t);
 t = tic; exp14_sensitivity();         czas('E14', t);
 t = tic; exp15_fault_tolerance();     czas('E15', t);
+t = tic; exp16_soh_estimation();      czas('E16', t);
+t = tic; exp17_aging_literature();    czas('E17', t);
 make_overview();
 write_summary(root, ok);
 fprintf('\nGotowe w %.1f min. Podsumowanie: results/PODSUMOWANIE.md\n', toc(t_all)/60);
@@ -50,28 +57,28 @@ end
 
 function write_summary(root, ok)
 %WRITE_SUMMARY  Tabela najważniejszych wyników z plików results/*.csv.
-rd = @(n) readtable(fullfile(root, 'results', [n '.csv']), 'TextType', 'char');
+read_result = @(n) readtable(fullfile(root, 'results', [n '.csv']), 'TextType', 'char');
 fid = fopen(fullfile(root, 'results', 'PODSUMOWANIE.md'), 'w', 'n', 'UTF-8');
 cleaner = onCleanup(@() fclose(fid));
 fprintf(fid, '# Podsumowanie wyników (wygenerowane przez run_all.m, %s, MATLAB R%s)\n\n', ...
     char(datetime('now', 'Format', 'yyyy-MM-dd HH:mm')), version('-release'));
 fprintf(fid, 'Testy poprawności: %s\n\n', tern(ok, 'wszystkie zaliczone', 'wykryto błędy, szczegóły w tests.csv'));
 fprintf(fid, '## E05. SOH po 10 latach [%%]\n\n| klimat | STD-100 | STD-90 | LIFE | LIFE-ADAPT | LIFE-PRO |\n|---|---:|---:|---:|---:|---:|\n');
-S = rd('e05_lifetime_summary');
+S = read_result('e05_lifetime_summary');
 for kl = {'opole', 'madryt', 'dubaj'}
     v = cellfun(@(s) S.SOH_10y_pct(strcmp(S.climate, kl{1}) & strcmp(S.strategy, s)), ...
         {'STD_100', 'STD_90', 'LIFE', 'LIFE_ADAPT', 'LIFE_PRO'});
     fprintf(fid, '| %s | %.1f | %.1f | %.1f | %.1f | %.1f |\n', kl{1}, v);
 end
 fprintf(fid, '\n## E06. Monte Carlo, Madryt: odsetek pakietów z SOH co najmniej 80%%\n\n');
-st = rd('e06_monte_carlo_stats_madryt');
+st = read_result('e06_monte_carlo_stats_madryt');
 fprintf(fid, '| strategia | średnie SOH | odchylenie standardowe | minimum | spełnia wymaganie |\n|---|---:|---:|---:|---:|\n');
 for k = 1:height(st)
     fprintf(fid, '| %s | %.1f%% | %.2f p.p. | %.1f%% | %.0f%% |\n', strrep(st.strategy{k}, '_', '-'), st.SOH_mean_pct(k), ...
         st.SOH_std_pp(k), st.SOH_min_pct(k), st.P_meet_80_pct(k));
 end
 fprintf(fid, '\n## E02. Szybkie ładowanie od 20 do 80%% SOC: czas [min] i Tc,max [°C]\n\n| strategia | 0°C | 25°C | 35°C |\n|---|---|---|---|\n');
-E = rd('e02_fast_charge');
+E = read_result('e02_fast_charge');
 for s = {'CC', 'PI', 'GS', 'GS_SAFE', 'STD_90', 'LIFE'}
     fprintf(fid, '| %s |', strrep(s{1}, '_', '-'));
     for Ta = [0 25 35]
@@ -86,32 +93,53 @@ if exist(f9, 'file')
     fprintf(fid, '\n## E09. Porównanie modelu Simulink ze skryptem MATLAB\n\nLiczba kroków: %d i %d, największa różnica Tc: %.2e K, największa różnica prądu: %.2e A\n', ...
         V.steps_simulink, V.steps_matlab, V.max_dTc_K, V.max_dI_A);
 end
-G = rd('e10_common_lyapunov');
+G = read_result('e10_common_lyapunov');
 fprintf(fid, '\n## E10. Stabilność odporna pętli chłodzenia\n\n| regulator | wspólna funkcja Lapunowa | gwarantowany zanik [1/s] |\n|---|---|---:|\n');
 for k = 1:height(G)
     fprintf(fid, '| %s | %s | %.2e |\n', G.controller{k}, tern(G.common_P_found(k) == 1, 'istnieje', 'nie znaleziono'), G.guaranteed_decay_1_s(k));
 end
-K = rd('e11_parking_protection');
+K = read_result('e11_parking_protection');
 fprintf(fid, '\n## E11. Ochrona baterii na postoju\n\n| klimat | strategia | SOH po 10 latach | Tc,max w pracy | miesiące powyżej 40°C |\n|---|---|---:|---:|---:|\n');
 for k = 1:height(K)
     fprintf(fid, '| %s | %s | %.1f%% | %.1f °C | %d |\n', K.climate{k}, strrep(K.strategy{k}, '_', '-'), K.SOH_10y_pct(k), K.Tc_max_operation_C(k), K.months_above_40C(k));
 end
-Z = rd('e13_service_life');
+Z = read_result('e13_service_life');
 fprintf(fid, '\n## E13. Czas do 80%% SOH [lata]\n\n| klimat | STD-100 | STD-90 | LIFE | LIFE-ADAPT | LIFE-PRO |\n|---|---:|---:|---:|---:|---:|\n');
 for kl = {'opole', 'madryt', 'dubaj'}
     z = Z(strcmp(Z.climate, kl{1}), :);
     tx = compose('%.1f', z.years_to_80pct); tx(z.beyond_horizon == 1) = {'ponad 25'};
     fprintf(fid, '| %s | %s |\n', kl{1}, strjoin(tx, ' | '));
 end
-F = rd('e15_random_faults'); D = rd('e15_diagnosis');
+F = read_result('e15_random_faults'); D = read_result('e15_diagnosis');
 fprintf(fid, '\n## E15. Awaria chłodzenia, %d losowych przypadków\n\n| układ | średnia Tc,max | najwyższa Tc,max | powyżej 40°C | mediana czasu | najdłuższy czas |\n|---|---:|---:|---:|---:|---:|\n', D.N);
 for k = 1:height(F)
     fprintf(fid, '| %s | %.1f °C | %.1f °C | %.0f%% | %.1f min | %.1f min |\n', strrep(F.controller{k}, '_', '-'), F.Tc_max_mean_C(k), F.Tc_max_worst_C(k), ...
         F.share_above_40C_pct(k), F.t_charge_median_min(k), F.t_charge_worst_min(k));
 end
 fprintf(fid, '\nWykryte awarie: %.0f%%, mediana czasu wykrycia: %.0f s, fałszywe alarmy w sprawnych pakietach: %.1f%%\n', D.detected_pct, D.t_detect_median_s, D.false_alarm_healthy_pct);
+B = read_result('e16_sensor_bias');
+fprintf(fid, '\n## E16. Pomiar pojemności w BMS, LIFE-ADAPT w Dubaju\n\n| pomiar | błąd czujnika prądu | rzeczywisty SOH po 10 latach | SOH według BMS |\n|---|---:|---:|---:|\n');
+for k = 1:height(B)
+    fprintf(fid, '| %s | %s | %.1f%% | %.1f%% |\n', B.measurement{k}, gain_error_text(B.current_gain_error_pct(k)), ...
+        B.SOH_10y_pct(k), B.SOH_estimate_10y_pct(k));
+end
+W = read_result('e17_pessimistic_aging');
+fprintf(fid, '\n## E17. Starzenie kalendarzowe jak w źródle (k_cal/0,62): SOH po 10 latach\n\n| klimat | strategia | model projektu | wariant pesymistyczny |\n|---|---|---:|---:|\n');
+for k = 1:height(W)
+    fprintf(fid, '| %s | %s | %.1f%% | %.1f%% |\n', W.climate{k}, strrep(W.strategy{k}, '_', '-'), W.SOH_10y_pct(k), W.SOH_10y_pessimistic_pct(k));
+end
 end
 
 function czas(nazwa, t)
 fprintf('%s zakończone, czas %.0f s\n', nazwa, toc(t));
+end
+
+function s = gain_error_text(x)
+if isnan(x)
+    s = '-';
+elseif x == 0
+    s = '0%';
+else
+    s = sprintf('%+.0f%%', x);
+end
 end
