@@ -70,8 +70,9 @@ s1 = aging_stress(P, 25, 0.5, 0, 0, 86400); s2 = aging_stress(P, 35, 0.5, 0, 0, 
 s3 = aging_stress(P, 25, 0.9, 0, 0, 86400);
 c1 = aging_stress(P, 25, 0.5, 3.5, 0, 3600); c2 = aging_stress(P, 25, 0.5, 7, 0, 1800);
 okm = s2(1) > s1(1) && s3(1) > s1(1) && c2(2) > c1(2);
+gT = (s2(1)/s1(1))^P.z_cal; gV = (s3(1)/s1(1))^P.z_cal; gC = (c2(2)/c1(2))^P.z_cyc;
 res(end+1,:) = {'T9 starzenie rośnie z temperaturą, SOC i prądem', okm, ...
-    sprintf('35°C: %.2f, SOC 90%%: %.2f, 2C: %.2f raza', s2(1)/s1(1), s3(1)/s1(1), c2(2)/c1(2))};
+    sprintf('utrata pojemności: 35°C %.2f, SOC 90%% %.2f, 2C %.2f raza', gT, gV, gC)};
 
 %% T10: kalibracja, 9% po 10 latach przy 25°C i SOC 50%
 A = aging_update(P, aging_init(), [3650*s1(1), 0, 0]);

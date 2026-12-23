@@ -70,6 +70,13 @@ for kl = {'opole', 'madryt', 'dubaj'}
         {'STD_100', 'STD_90', 'LIFE', 'LIFE_ADAPT', 'LIFE_PRO'});
     fprintf(fid, '| %s | %.1f | %.1f | %.1f | %.1f | %.1f |\n', kl{1}, v);
 end
+fprintf(fid, '\n## Spełnienie wymagań (E05)\n\nWymagania: SOH co najmniej 80%% po 10 latach, rdzeń poniżej 40°C w pracy, brak litowania anody.\n\n');
+fprintf(fid, '| klimat | strategia | SOH po 10 latach | Tc,max w pracy | litowanie | wszystkie wymagania |\n|---|---|---:|---:|---:|---|\n');
+for k = 1:height(S)
+    ok_all = S.SOH_10y_pct(k) >= 80 && S.Tc_max_operation_C(k) < 40 && S.loss_plating_pct(k) == 0;
+    fprintf(fid, '| %s | %s | %.1f%% | %.1f °C | %.2f p.p. | %s |\n', S.climate{k}, strrep(S.strategy{k}, '_', '-'), ...
+        S.SOH_10y_pct(k), S.Tc_max_operation_C(k), S.loss_plating_pct(k), tern(ok_all, 'tak', 'nie'));
+end
 fprintf(fid, '\n## E06. Monte Carlo, Madryt: odsetek pakietów z SOH co najmniej 80%%\n\n');
 st = read_result('e06_monte_carlo_stats_madryt');
 fprintf(fid, '| strategia | średnie SOH | odchylenie standardowe | minimum | spełnia wymaganie |\n|---|---:|---:|---:|---:|\n');
@@ -128,6 +135,16 @@ fprintf(fid, '\n## E17. Starzenie kalendarzowe jak w źródle (k_cal/0,62): SOH 
 for k = 1:height(W)
     fprintf(fid, '| %s | %s | %.1f%% | %.1f%% |\n', W.climate{k}, strrep(W.strategy{k}, '_', '-'), W.SOH_10y_pct(k), W.SOH_10y_pessimistic_pct(k));
 end
+clear cleaner
+decimal_commas(fullfile(root, 'results', 'PODSUMOWANIE.md'));
+end
+
+function decimal_commas(f)
+%DECIMAL_COMMAS  Zamienia kropkę dziesiętną na przecinek w pliku tekstowym.
+s = regexprep(fileread(f, 'Encoding', 'UTF-8'), '(\d)\.(\d)', '$1,$2');
+fid = fopen(f, 'w', 'n', 'UTF-8');
+fwrite(fid, s, 'char');
+fclose(fid);
 end
 
 function czas(nazwa, t)

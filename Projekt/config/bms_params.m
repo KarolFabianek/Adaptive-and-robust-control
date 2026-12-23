@@ -99,15 +99,15 @@ P.cal_b   = 23.75;      % [L] wyraz wolny wpływu napięcia (Schmalstieg 2014) [
 P.kV_cal  = 1;          % [Z] wykładnik wpływu napięcia, 1 to model źródłowy, zmieniany w E14 [-]
 P.z_cyc   = 0.5;        % [L] wykładnik liczby cykli
 P.k_cyc   = 0.12/sqrt(1000); % [Z] 12% utraty po 1000 cyklach w 25°C przy 1C
-P.Ea_cyc  = 30e3;       % [L] energia aktywacji wzrostu SEI (Waldmann 2014) [J/mol]
-P.b_C     = 0.35;       % [L] wpływ prądu: exp(b_C (C - 1))
+P.Ea_cyc  = 30e3;       % [L] energia aktywacji starzenia cyklicznego, 31,7 kJ/mol u Wanga i in. (2011) [J/mol]
+P.b_C     = 0.35;       % [Z] wpływ prądu: exp(b_C (C - 1)), silniejszy niż 0,15 u Wanga i in. (2011)
 P.b_socc  = 1.0;        % [Z] dodatkowe zużycie cykli powyżej 80% SOC
 P.gamma_R = 2.5;        % [L] wzrost rezystancji: R = R_ref (1 + gamma_R (1 - SOH))
 P.SOH_EOL = 0.80;       % [W] kryterium końca życia baterii
 P.years   = 10;         % [W] horyzont symulacji [lata]
 
 %% Profil użytkowania
-P.km_per_day   = 41;    % [Z] dzienny przebieg, około 15 000 km rocznie
+P.km_per_day   = 41;    % [Z] przebieg w dzień roboczy, z trasami 21,2 tys. km rocznie
 P.kWh_per_100km = 17;   % [Z] zużycie energii w mieście [kWh/100 km]
 P.dc_per_month = 2;     % [Z] liczba szybkich ładowań w trasie na miesiąc
 P.P_highway    = 30e3;  % [Z] moc w trasie, około 130 km/h [W]

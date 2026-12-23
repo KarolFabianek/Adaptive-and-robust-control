@@ -19,9 +19,10 @@ Wszystkie liczby w tym dokumencie pochodzą z plików `Projekt/results/*.csv`, w
 5. [Metodyka symulacji](#5-metodyka-symulacji)
 6. [Wyniki](#6-wyniki)
 7. [Odporność i walidacja](#7-odporność-i-walidacja)
-8. [Ograniczenia](#8-ograniczenia)
-9. [Struktura kodu](#9-struktura-kodu)
-10. [Bibliografia](#10-bibliografia)
+8. [Spełnienie wymagań](#8-spełnienie-wymagań)
+9. [Ograniczenia](#9-ograniczenia)
+10. [Struktura kodu](#10-struktura-kodu)
+11. [Bibliografia](#11-bibliografia)
 
 ---
 
@@ -109,7 +110,7 @@ $$1 - SOH = Q_{cal} + Q_{cyc} + Q_{pl}$$
 | Składowa | Postać | Czynniki stresu |
 |---|---|---|
 | kalendarzowa | $Q_{cal} = k_{cal}\, t_{eq}^{0{,}75}$ (Schmalstieg i in. 2014) | Arrhenius E_a = 58 kJ/mol, napięcie: $f_V \propto 7{,}543\,\mathrm{OCV}(SOC) - 23{,}75$ |
-| cykliczna | $Q_{cyc} = k_{cyc}\, FEC_{eq}^{0{,}5}$ | Arrhenius SEI E_a = 30 kJ/mol, C-rate: $e^{0{,}35(C-1)}$, SOC > 80% |
+| cykliczna | $Q_{cyc} = k_{cyc}\, FEC_{eq}^{0{,}5}$ | Arrhenius E_a = 30 kJ/mol (31,7 kJ/mol u Wanga i in. 2011), C-rate: $e^{0{,}35(C-1)}$, SOC > 80% |
 | litowanie | $Q_{pl} = \eta_{irr}\int f_{pl}\, I\, dt / Q$ | potencjał anody (rozdz. 2.2) |
 
 **Metoda czasu zastępczego.** W źródłach czynnik stresu f mnoży utratę pojemności: Q = f·k·t^z. Przy Q = k·t_eq^z czas zastępczy rośnie więc w każdym kroku o $f^{1/z}\Delta t$:
@@ -120,7 +121,7 @@ Przy stałych warunkach daje to dokładnie postać źródłową. Przy zmiennych 
 
 **Kalibracja** (test T10): 9% utraty kalendarzowej po 10 latach w 25°C przy SOC 50% oraz 12% utraty cyklicznej po 1000 FEC w 25°C przy 1C. Nie są to pomiary konkretnego ogniwa, dlatego w rozdziale 7 badamy wpływ ich niepewności.
 
-**Porównanie z literaturą** (E17, test T19). Starzenie kalendarzowe ma w całym zakresie temperatury i SOC kształt modelu Schmalstiega i in. (2014), wyznaczonego dla ogniwa Sanyo UR18650E. Poziom wynosi 0,62 wartości źródłowej: 9% zamiast 14,4% po 10 latach w 25°C przy SOC 50%. Nowsze ogniwa NMC starzeją się wolniej, a rozrzut wyników między badaniami jest duży. Su i in. (2021) zmierzyli 6,4% po 10 miesiącach w 25°C przy SOC 100%, model projektu daje 2,5%, a model Schmalstiega 3,9%. Typowy BMS w modelu traci od 1,3 do 1,6% pojemności rocznie w Opolu i od 1,7 do 2,0% w Madrycie. Dane flotowe Geotab dla ponad 10 000 pojazdów podają średnio 1,8% rocznie (2024), a dla 22 700 pojazdów 2,3% rocznie (2025). Model leży więc w dolnej części zakresu danych flotowych, co jest kolejnym argumentem za wariantem pesymistycznym. Wariant pesymistyczny, ze starzeniem kalendarzowym jak w źródle, liczy E17. Keil i in. (2016) pokazali, że utrata kalendarzowa rośnie z SOC schodkowo, zgodnie z fazami grafitu. Model projektu, tak jak model Schmalstiega, opisuje ten wpływ gładką funkcją napięcia.
+**Porównanie z literaturą** (E17, test T19). Starzenie kalendarzowe ma w całym zakresie temperatury i SOC kształt modelu Schmalstiega i in. (2014), wyznaczonego dla ogniwa Sanyo UR18650E. Poziom wynosi 0,62 wartości źródłowej: 9% zamiast 14,4% po 10 latach w 25°C przy SOC 50%. Nowsze ogniwa NMC starzeją się wolniej, a rozrzut wyników między badaniami jest duży. Model elektrochemiczny Su i in. (2021), sprawdzony na ogniwie Sanyo 18650, daje 6,4% po 10 miesiącach w 25°C przy SOC 100%. Model projektu daje w tych warunkach 2,5%, a model Schmalstiega 3,9%. Typowy BMS w modelu traci od 1,3 do 1,6% pojemności rocznie w Opolu i od 1,7 do 2,0% w Madrycie. Dane flotowe Geotab podają średnio 1,8% rocznie dla ponad 10 000 pojazdów (2024) i 2,3% rocznie dla 22 700 pojazdów (aktualizacja ze stycznia 2026). Pojazdy rzadko ładowane szybko tracą 1,5% rocznie, a w gorącym klimacie o około 0,4% rocznie więcej. W klimacie umiarkowanym model leży więc w dolnej części zakresu danych flotowych. W Dubaju typowy BMS traci w modelu od 3,1 do 3,6% rocznie, czyli wyraźnie więcej, niż sugerują dane flotowe dla gorącego klimatu. Model jest bardziej wrażliwy na temperaturę niż średnia flotowa, bo energia aktywacji pochodzi z badań ogniw przechowywanych w stałej temperaturze, a średnia 28°C w Dubaju przekracza typowe klimaty gorące we flocie. Geotab zauważa też, że ładowanie do 100% tuż przed jazdą ma mały wpływ na trwałość. Model daje ten sam wniosek: szkodzi postój przy wysokim SOC, a nie samo ładowanie (E12, ładowanie kończone przed wyjazdem). Wariant pesymistyczny, ze starzeniem kalendarzowym jak w źródle, liczy E17. Keil i in. (2016) pokazali, że utrata kalendarzowa rośnie z SOC schodkowo, zgodnie z fazami grafitu. Model projektu, tak jak model Schmalstiega, opisuje ten wpływ gładką funkcją napięcia.
 
 > **Ciekawostka: kształt V** (Waldmann i in. 2014). Zużycie na jedno ładowanie ma minimum w funkcji temperatury. Lewe ramię tworzy litowanie (zimno), prawe wzrost SEI (ciepło). Minimum przesuwa się z prądem: przy 0,5C leży w **5°C**, przy 1C w **14°C**, a przy 1,71C w **22°C** (`results/e01_v_shape.csv`). Im szybciej ładujemy, tym cieplejsza powinna być bateria.
 
@@ -538,7 +539,7 @@ Przy starzeniu jak w źródle LIFE-ADAPT nadal spełnia cel w Madrycie, gdzie ST
 | T6 strategia LIFE, potencjał anody nieujemny od -10 do 25°C | OK | phi_min = 11,0 mV |
 | T7 harmonogram GS, k(17 K) = 1 i k(2 K) = 3 | OK |  |
 | T8 obserwator, błąd estymacji Tc poniżej 0,1 K po 10 min | OK | 0,0841 K |
-| T9 starzenie rośnie z temperaturą, SOC i prądem | OK | 35°C: 2,75, SOC 90%: 1,83, 2C: 2,01 raza |
+| T9 starzenie rośnie z temperaturą, SOC i prądem | OK | utrata pojemności: 35°C 2,14, SOC 90% 1,57, 2C 1,42 raza |
 | T10 kalibracja, starzenie kalendarzowe 9% po 10 latach w 25°C | OK | 0,0900 |
 | T11 powtarzalność, to samo ziarno daje ten sam wynik | OK | SOH(1 rok) = 0,96473 |
 | T12 pakiet 96s50p, 175 Ah, 60,48 kWh, 53,76 mOhm | OK |  |
@@ -553,19 +554,43 @@ Przy starzeniu jak w źródle LIFE-ADAPT nadal spełnia cel w Madrycie, gdzie ST
 
 ---
 
-## 8. Ograniczenia
+## 8. Spełnienie wymagań
+
+| # | Wymaganie | Wynik | Dowód |
+|---|---|---|---|
+| 1 | SOH ≥ 80% po 10 latach | LIFE-PRO: 89,1% (Opole), 85,6% (Madryt), 81,6% (Dubaj). Typowy BMS nie spełnia w Dubaju (64,4% i 68,8%), a STD-100 także w Madrycie (79,9%) | E05, E13 |
+| 1a | odporność wymagania 1 | 98% losowych pakietów z LIFE-ADAPT i 76% z STD-90 (Madryt). W analizie wrażliwości LIFE-ADAPT nie spada poniżej 82,5% | E06, E14 |
+| 2 | utrzymanie pojemności | brak litowania w strategiach LIFE we wszystkich klimatach. W Dubaju strata kalendarzowa spada z 22,2 do 10,7 p.p., a czas do 80% SOH rośnie z 4,1 do 11,6 roku | E05, E13 |
+| 3 | sterowanie parametrami ładowania | prąd z limitu potencjału anody, CC-CV do 4,20 V, limit DC od 300 do 165 A, docelowy SOC od 65 do 85%, ładowanie kończone przed wyjazdem, podgrzewanie przed szybkim ładowaniem. Przy 0°C ładowanie od 20 do 80% trwa 21,0 min zamiast 46,7 min | E02, E04, E05 |
+| 4 | nominalne temperatury | szybkie ładowanie LIFE: T_c,max ≤ 32,4°C przy otoczeniu od −10 do 40°C. LIFE-PRO: rdzeń w pracy do 33,0°C przez 10 lat we wszystkich klimatach. Potencjał anody nieujemny (T6). Po awarii chłodzenia układ adaptacyjny utrzymuje rdzeń do 36,2°C | E02, E05, E11, E15 |
+
+Wszystkie cztery wymagania we wszystkich trzech klimatach spełnia tylko **LIFE-PRO**. LIFE-ADAPT ma w Dubaju 80,6% SOH, ale po postoju bez ładowarki rdzeń osiąga 41,5°C w 30 ze 120 miesięcy. Tabelę dla wszystkich strategii generuje `run_all` w `results/PODSUMOWANIE.md` z pliku `e05_lifetime_summary.csv`.
+
+Granice wyniku: czujnik prądu zawyżający o 2% obniża SOH LIFE-ADAPT w Dubaju do 79,7% (E16). Przy starzeniu kalendarzowym jak w źródle LIFE-PRO osiąga w Dubaju 76,0% (E17).
+
+| Metoda sterowania adaptacyjnego i odpornego | Zastosowanie | Wynik |
+|---|---|---|
+| gain scheduling | regulator chłodzenia GS-PI, k = 17/ρ | stała pulsacja odcięcia 2,61 mrad/s dla ρ ≥ 5,7 K (E03) |
+| obserwator stanu | temperatura rdzenia z pomiaru powierzchni | błąd poniżej 0,1 K po 10 min (T8) |
+| identyfikacja RLS z zapominaniem | parametry ECM, trend SOH, sprawność chłodzenia | R0 po skoku 23,17 mΩ przy prawdzie 23,29 mΩ (E07), sprawność 0,38 przy prawdzie 0,40 (T16) |
+| adaptacja nadrzędna PI z anti-windupem | pętla SOH ustawia poziom ochrony λ | λ = 0 w Opolu i Madrycie, λ = 1 w Dubaju po nieco ponad 5 latach (E05) |
+| stabilność odporna | wspólna funkcja Lapunowa dla 952 wariantów | gwarantowany zanik 1,41·10⁻⁴ 1/s dla PI i 1,05·10⁻⁴ 1/s dla GS (E10) |
+| sterowanie ślizgowe | chłodzenie po awarii | najwyższa T_c,max 39,5°C w 200 awariach (E15) |
+| analiza niepewności | Monte Carlo i wrażliwość | E06, E14, E16, E17 |
+
+## 9. Ograniczenia
 
 - Współczynniki starzenia pochodzą z literatury, a nie z badań tego ogniwa. Wartości bezwzględne SOH wymagają kalibracji. Porównanie strategii jest wiarygodniejsze niż pojedyncze liczby.
 - Pakiet modelujemy jako jedno „średnie” ogniwo, bez rozrzutu parametrów i gradientów temperatury między modułami.
 - Litowanie opisuje model progowy (potencjał anody z ECM), a nie elektrochemiczny model P2D.
 - W jeździe i przy ładowaniu energia układu termicznego jest liczona osobno i nie obciąża SOC. Wyjątkiem jest chłodzenie postojowe w LIFE-PRO, zasilane z baterii.
 - Klimat to sinusoida: bez pogody, nasłonecznienia i parkowania w garażu. Każdy miesiąc reprezentują dwa typowe dni: roboczy i w trasie.
-- Pętla SOH w E05 do E15 dostaje pomiar pojemności jako wartość prawdziwą z szumem 0,5 p.p. Pomiar z ładunku i OCV, wraz z błędem czujnika prądu, bada E16.
+- Pętla SOH w E05 do E15 dostaje pomiar pojemności jako wartość prawdziwą z szumem 0,5 p.p. Pomiar z ładunku i OCV, wraz z błędem czujnika prądu, bada E16. Model pomiaru pomija histerezę OCV i niepełną relaksację napięcia po postoju.
 - Poziom starzenia kalendarzowego wynosi 0,62 wartości modelu Schmalstiega i in. (2014). Przy starzeniu jak w źródle cel 80% w Dubaju nie jest osiągalny żadną z badanych strategii (E17).
 
 ---
 
-## 9. Struktura kodu
+## 10. Struktura kodu
 
 ```
 Projekt/
@@ -600,7 +625,7 @@ Projekt/
 
 ---
 
-## 10. Bibliografia
+## 11. Bibliografia
 
 1. Schmalstieg J., Käbitz S., Ecker M., Sauer D. U., *A holistic aging model for Li(NiMnCo)O2 based 18650 lithium-ion batteries*, J. Power Sources 257 (2014) 325–334.
 2. Waldmann T., Wilka M., Kasper M., Fleischhammer M., Wohlfahrt-Mehrens M., *Temperature dependent ageing mechanisms in Lithium-ion batteries – A Post-Mortem study*, J. Power Sources 262 (2014) 129–135.
@@ -615,4 +640,4 @@ Projekt/
 11. Forgez C., Do D. V., Friedrich G., Morcrette M., Delacourt C., *Thermal modeling of a cylindrical LiFePO4/graphite lithium-ion battery*, J. Power Sources 195(9) (2010) 2961–2968.
 12. Keil P., Schuster S. F., Wilhelm J., Travi J., Hauser A., Karl R. C., Jossen A., *Calendar aging of lithium-ion batteries. I. Impact of the graphite anode on capacity fade*, J. Electrochem. Soc. 163(9) (2016) A1872–A1880.
 13. Su B., Ke X., Yuan C., *Electrochemical modeling of calendar capacity loss of nickel-manganese-cobalt (NMC)-graphite lithium ion batteries*, arXiv:2103.02166 (2021).
-14. Geotab, *How long do electric car batteries last? What analyzing 10,000 EVs tells us*, geotab.com/blog/ev-battery-study, 2024 i aktualizacja 2025.
+14. Geotab, *How long do electric car batteries last? What analyzing 10,000 EVs tells us*, geotab.com/blog/ev-battery-study, 2024, oraz *Updated analysis finds average battery degradation of 2.3% per year*, komunikat prasowy, styczeń 2026.

@@ -7,7 +7,7 @@ test,passed,value
 "T6 strategia LIFE, potencjał anody nieujemny od -10 do 25°C",1,"phi_min = 11.0 mV"
 "T7 harmonogram GS, k(17 K) = 1 i k(2 K) = 3",1,""
 "T8 obserwator, błąd estymacji Tc poniżej 0,1 K po 10 min",1,"0.0841 K"
-"T9 starzenie rośnie z temperaturą, SOC i prądem",1,"35°C: 2.75, SOC 90%: 1.83, 2C: 2.01 raza"
+"T9 starzenie rośnie z temperaturą, SOC i prądem",1,"utrata pojemności: 35°C 2.14, SOC 90% 1.57, 2C 1.42 raza"
 "T10 kalibracja, starzenie kalendarzowe 9% po 10 latach w 25°C",1,"0.0900"
 "T11 powtarzalność, to samo ziarno daje ten sam wynik",1,"SOH(1 rok) = 0.96473"
 "T12 pakiet 96s50p, 175 Ah, 60,48 kWh, 53,76 mOhm",1,""

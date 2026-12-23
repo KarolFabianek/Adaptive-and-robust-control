@@ -23,6 +23,15 @@ Czy bateria samochodu elektrycznego może po 10 latach zachować co najmniej 80%
 | LIFE-ADAPT | LIFE z pętlą, która co miesiąc porównuje zmierzony SOH z planem i zmienia poziom ochrony |
 | LIFE-PRO | LIFE-ADAPT z chłodzeniem na postoju z energii baterii |
 
+| Wymaganie | Wynik LIFE-PRO | Typowy BMS (STD-90) |
+|---|---|---|
+| SOH ≥ 80% po 10 latach | 89,1 / 85,6 / 81,6% | 87,3 / 83,4 / **68,8%** |
+| utrzymanie pojemności | brak litowania, w Dubaju 11,6 roku do 80% SOH | litowanie zimą, w Dubaju 5,1 roku |
+| sterowanie ładowaniem | prąd z potencjału anody, CC-CV, SOC 65 do 85%, start przed wyjazdem | stała tablica prądu, SOC 90% |
+| temperatura rdzenia < 40°C | najwyżej 33,0°C przez 10 lat | do 41,6°C w Dubaju |
+
+Wszystkie wymagania we wszystkich trzech klimatach spełnia tylko LIFE-PRO. Szczegóły i dowody: [DOKUMENTACJA, rozdział 8](Projekt/docs/DOKUMENTACJA.md#8-spełnienie-wymagań).
+
 ## Sterowanie w trzech skalach czasu
 
 ![Struktura układu sterowania](Projekt/figures/schemat_ukladu.png)
@@ -59,7 +68,7 @@ Czy bateria samochodu elektrycznego może po 10 latach zachować co najmniej 80%
 
 ![Pomiar pojemności](Projekt/figures/e16_soh_estimation.png)
 
-**Model starzenia sprawdzony na tle literatury.** Starzenie kalendarzowe ma kształt modelu Schmalstiega i in. (2014) w całym zakresie temperatury i SOC, na poziomie 0,62 wartości źródłowej. Typowy BMS w modelu traci od 1,3 do 2,0% pojemności rocznie w klimacie umiarkowanym, czyli nieco mniej niż w danych flotowych Geotab (1,8 do 2,3% rocznie). Przy starzeniu jak w źródle przewaga LIFE-ADAPT nad typowym BMS w Dubaju rośnie z 11,7 do 17,4 p.p.
+**Model starzenia sprawdzony na tle literatury.** Starzenie kalendarzowe ma kształt modelu Schmalstiega i in. (2014) w całym zakresie temperatury i SOC, na poziomie 0,62 wartości źródłowej. Typowy BMS w modelu traci od 1,3 do 2,0% pojemności rocznie w klimacie umiarkowanym, czyli nieco mniej niż w danych flotowych Geotab (1,8% w 2024 i 2,3% w 2026 rocznie). W upale model jest bardziej pesymistyczny niż flota. Przy starzeniu jak w źródle przewaga LIFE-ADAPT nad typowym BMS w Dubaju rośnie z 11,7 do 17,4 p.p.
 
 ![Literatura](Projekt/figures/e17_aging_literature.png)
 
