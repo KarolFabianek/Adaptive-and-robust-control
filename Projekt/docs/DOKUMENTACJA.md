@@ -292,7 +292,7 @@ Najważniejsze obserwacje:
 
 - **W gorącym klimacie dominuje starzenie kalendarzowe:** w Dubaju STD-100 traci 22,2% kalendarzowo. LIFE-ADAPT ogranicza to do 11,8% przez niższy SOC postoju i chłodzenie z sieci, gdy auto stoi z wtyczką.
 - **W zimnym klimacie problemem jest litowanie:** w Opolu STD-100 traci 3,6% przez litowanie przy zimowym ładowaniu AC do 100%. LIFE ma 0% litowania we wszystkich klimatach.
-- **Pętla adaptacyjna rozdziela ochronę tam, gdzie jest potrzebna:** w Opolu i Madrycie λ spada do 0 (SOC do 85%, komfort). W Dubaju λ rośnie do nasycenia λ = 1 po nieco ponad 5 latach. To typowy przykład nasycenia elementu wykonawczego: cel 82% nie jest osiągalny, ale 80% tak.
+- **Pętla adaptacyjna rozdziela ochronę tam, gdzie jest potrzebna:** w Opolu i Madrycie λ spada do 0 (SOC do 85%, komfort). W Dubaju λ przekracza 0,95 po 3 latach i do końca pozostaje przy nasyceniu λ = 1. To typowy przykład nasycenia elementu wykonawczego: cel 82% nie jest osiągalny, ale 80% tak.
 - **Uczciwy koszt:** 80% SOH w Dubaju kosztuje około 410 kWh/rok energii termicznej (około 10% energii jazdy) i średni SOC 60%.
 
 Uwaga do T_c,max: w Dubaju pakiet nagrzewa się do około 41,5°C na parkingu bez wtyczki (otoczenie 42°C). To nie jest efekt ładowania, a BTMS nie działa w uśpieniu. Rozwiązanie opisuje eksperyment E11.
@@ -573,7 +573,7 @@ Granice wyniku: czujnik prądu zawyżający o 2% obniża SOH LIFE-ADAPT w Dubaju
 | gain scheduling | regulator chłodzenia GS-PI, k = 17/ρ | stała pulsacja odcięcia 2,61 mrad/s dla ρ ≥ 5,7 K (E03) |
 | obserwator stanu | temperatura rdzenia z pomiaru powierzchni | błąd poniżej 0,1 K po 10 min (T8) |
 | identyfikacja RLS z zapominaniem | parametry ECM, trend SOH, sprawność chłodzenia | R0 po skoku 23,17 mΩ przy prawdzie 23,29 mΩ (E07), sprawność 0,38 przy prawdzie 0,40 (T16) |
-| adaptacja nadrzędna PI z anti-windupem | pętla SOH ustawia poziom ochrony λ | λ = 0 w Opolu i Madrycie, λ = 1 w Dubaju po nieco ponad 5 latach (E05) |
+| adaptacja nadrzędna PI z anti-windupem | pętla SOH ustawia poziom ochrony λ | λ = 0 w Opolu i Madrycie, λ powyżej 0,95 w Dubaju od 3. roku (E05) |
 | stabilność odporna | wspólna funkcja Lapunowa dla 952 wariantów | gwarantowany zanik 1,41·10⁻⁴ 1/s dla PI i 1,05·10⁻⁴ 1/s dla GS (E10) |
 | sterowanie ślizgowe | chłodzenie po awarii | najwyższa T_c,max 39,5°C w 200 awariach (E15) |
 | analiza niepewności | Monte Carlo i wrażliwość | E06, E14, E16, E17 |
