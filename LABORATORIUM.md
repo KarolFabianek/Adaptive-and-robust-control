@@ -86,14 +86,14 @@ ograniczenie CV         aktywne przez   0.0% czasu ładowania
 **Wynik w Command Window (Dubaj):**
 
 ```
-STD_100    SOH po 10 latach  69.2%, straty: kalendarzowe 19.8, cykliczne 11.0, litowanie 0.0 p.p., energia BTMS   28 kWh/rok
-STD_90     SOH po 10 latach  72.5%, straty: kalendarzowe 17.4, cykliczne 10.0, litowanie 0.0 p.p., energia BTMS   30 kWh/rok
-LIFE       SOH po 10 latach  78.3%, straty: kalendarzowe 13.0, cykliczne  8.7, litowanie 0.0 p.p., energia BTMS  166 kWh/rok
-LIFE_ADAPT SOH po 10 latach  80.8%, straty: kalendarzowe 11.0, cykliczne  8.2, litowanie 0.0 p.p., energia BTMS  396 kWh/rok
-LIFE_PRO   SOH po 10 latach  81.3%, straty: kalendarzowe 10.3, cykliczne  8.3, litowanie 0.0 p.p., energia BTMS  444 kWh/rok
+STD_100    SOH po 10 latach  64.4%, straty: kalendarzowe 22.2, cykliczne 13.4, litowanie 0.0 p.p., energia BTMS   29 kWh/rok
+STD_90     SOH po 10 latach  68.8%, straty: kalendarzowe 20.2, cykliczne 11.0, litowanie 0.0 p.p., energia BTMS   31 kWh/rok
+LIFE       SOH po 10 latach  76.5%, straty: kalendarzowe 14.7, cykliczne  8.8, litowanie 0.0 p.p., energia BTMS  166 kWh/rok
+LIFE_ADAPT SOH po 10 latach  80.6%, straty: kalendarzowe 11.8, cykliczne  7.6, litowanie 0.0 p.p., energia BTMS  413 kWh/rok
+LIFE_PRO   SOH po 10 latach  81.6%, straty: kalendarzowe 10.7, cykliczne  7.7, litowanie 0.0 p.p., energia BTMS  456 kWh/rok
 ```
 
-**Wniosek:** w gorącym klimacie wymaganie 80% spełniają tylko strategie z pętlą adaptacyjną, kosztem energii chłodzenia. Chłodzenie na postoju w LIFE-PRO dodaje 0,5 p.p. za 48 kWh/rok. W Opolu i Madrycie pętla sama łagodzi ochronę, λ spada do 0.
+**Wniosek:** w gorącym klimacie wymaganie 80% spełniają tylko strategie z pętlą adaptacyjną, kosztem energii chłodzenia. Chłodzenie na postoju w LIFE-PRO dodaje 1,0 p.p. za 43 kWh/rok. W Opolu i Madrycie pętla sama łagodzi ochronę, λ spada do 0.
 
 ## Lab 5. Simulink
 
@@ -113,5 +113,5 @@ MATLAB:   25.7 min, Tc,max = 31.39 °C, największa różnica Tc = 5.0e-07 K
 1. Schemat układu sterowania z trzema pętlami i parametry obiektu (wzór: `Projekt/figures/schemat_ukladu.png` i `schemat_modelu.png`).
 2. Lab 2: tabela Tc,max dla PI i GS, wykres harmonogramu, odpowiedzi na zadania Z1 do Z3.
 3. Lab 3: przebiegi prądu, temperatury rdzenia i potencjału anody przy 0°C, zależność czasu ładowania od zapasu potencjału (Z2).
-4. Lab 4: SOH po 10 latach dla wybranego klimatu i interpretacja przebiegu λ(t).
+4. Lab 4: SOH po 10 latach dla wybranego klimatu, interpretacja przebiegu λ(t) i wpływ błędu czujnika prądu (Z5).
 5. Wnioski: kiedy adaptacja (GS, RLS) jest konieczna, a kiedy wystarcza regulator o stałych nastawach.

@@ -12,9 +12,9 @@ Czy bateria samochodu elektrycznego może po 10 latach zachować co najmniej 80%
 
 | SOH po 10 latach | STD-100 | STD-90 | LIFE | LIFE-ADAPT | LIFE-PRO |
 |---|---:|---:|---:|---:|---:|
-| Opole, średnio 8,5°C | 81,1% | 85,0% | 87,9% | 87,6% | 87,6% |
-| Madryt, średnio 15°C | 79,1% | 82,3% | 85,2% | 84,6% | 84,6% |
-| Dubaj, średnio 28°C | 69,2% | 72,5% | 78,3% | 80,8% | **81,3%** |
+| Opole, średnio 8,5°C | 83,6% | 87,3% | 89,3% | 89,1% | 89,1% |
+| Madryt, średnio 15°C | 79,9% | 83,4% | 86,1% | 85,6% | 85,6% |
+| Dubaj, średnio 28°C | 64,4% | 68,8% | 76,5% | 80,6% | **81,6%** |
 
 | Strategia | Zasada działania |
 |---|---|
@@ -31,7 +31,7 @@ Czy bateria samochodu elektrycznego może po 10 latach zachować co najmniej 80%
 
 ## Co wynika z projektu
 
-**Najtańsza ochrona to niższy SOC.** Samo obniżenie celu ładowania ze 100 do 79% daje od 4,6 do 5,9 p.p. SOH. Pętla adaptacyjna dokłada 2,5 p.p. tam, gdzie jest potrzebna, czyli w Dubaju. W Opolu i Madrycie oddaje nadwyżkę trwałości jako większy zasięg.
+**Najtańsza ochrona to niższy SOC.** Samo obniżenie celu ładowania ze 100 do 79% daje od 4,7 do 7,2 p.p. SOH. Pętla adaptacyjna dokłada 4,1 p.p. tam, gdzie jest potrzebna, czyli w Dubaju. W Opolu i Madrycie oddaje nadwyżkę trwałości jako większy zasięg.
 
 ![Wkład mechanizmów](Projekt/figures/e12_ablation.png)
 
@@ -51,11 +51,19 @@ Czy bateria samochodu elektrycznego może po 10 latach zachować co najmniej 80%
 
 ![Awaria chłodzenia](Projekt/figures/e15_fault_tolerance.png)
 
-**Sprzężenie od zmierzonego SOH kompensuje błędy modelu.** Spośród 50 pakietów o losowych parametrach wymaganie spełnia 72% z typowym BMS i 96% z pętlą adaptacyjną.
+**Sprzężenie od zmierzonego SOH kompensuje błędy modelu.** Spośród 50 pakietów o losowych parametrach wymaganie spełnia 76% z typowym BMS i 98% z pętlą adaptacyjną.
 
 ![Monte Carlo](Projekt/figures/e06_monte_carlo_madryt.png)
 
-**Dłuższa trwałość obniża koszt.** W Dubaju bateria osiąga 80% pojemności po 5,2 roku z typowym BMS i po 11,3 roku z LIFE-PRO. Koszt jej zużycia spada z 33 do 17 zł na 100 km przy założonej cenie 600 zł/kWh.
+**Sprzężenie zwrotne jest tak dokładne jak pomiar.** BMS mierzy pojemność z ładunku zliczonego czujnikiem prądu i z dwóch odczytów OCV. Błędy losowe uśrednia estymator RLS. Czujnik zawyżający prąd o 2% sprawia jednak, że pętla „widzi” zdrowszą baterię i rzeczywisty SOH w Dubaju spada do 79,7%.
+
+![Pomiar pojemności](Projekt/figures/e16_soh_estimation.png)
+
+**Model starzenia sprawdzony na tle literatury.** Starzenie kalendarzowe ma kształt modelu Schmalstiega i in. (2014) w całym zakresie temperatury i SOC, na poziomie 0,62 wartości źródłowej. Typowy BMS w modelu traci od 1,3 do 2,0% pojemności rocznie w klimacie umiarkowanym, czyli nieco mniej niż w danych flotowych Geotab (1,8 do 2,3% rocznie). Przy starzeniu jak w źródle przewaga LIFE-ADAPT nad typowym BMS w Dubaju rośnie z 11,7 do 17,4 p.p.
+
+![Literatura](Projekt/figures/e17_aging_literature.png)
+
+**Dłuższa trwałość obniża koszt.** W Dubaju bateria osiąga 80% pojemności po 4,1 roku z typowym BMS i po 11,6 roku z LIFE-PRO. Koszt jej zużycia spada z 42 do 17 zł na 100 km przy założonej cenie 600 zł/kWh.
 
 ![Trwałość i koszt](Projekt/figures/e13_service_life.png)
 
@@ -79,17 +87,18 @@ run_all        % testy i wszystkie eksperymenty, około 45 min
 
 | | Temat | | Temat |
 |---|---|---|---|
-| E01 | charakterystyki modelu, mapy litowania i starzenia | E08 | kształt degradacji na danych NASA B0005 |
-| E02 | szybkie ładowanie, 6 strategii w 6 temperaturach | E09 | model Simulink i porównanie ze skryptem |
-| E03 | PI i gain scheduling, analiza częstotliwościowa | E10 | stabilność odporna, wspólna funkcja Lapunowa |
-| E04 | optymalna temperatura ładowania | E11 | ochrona baterii na postoju |
-| E05 | 10 lat eksploatacji w 3 klimatach | E12 | wkład kolejnych mechanizmów |
-| E06 | Monte Carlo, odporność na niepewność | E13 | czas do 80% SOH i koszt |
-| E07 | identyfikacja parametrów metodą RLS | E14 | wrażliwość na parametry i użytkowanie |
-| | | E15 | awaria chłodzenia, sterowanie odporne i adaptacyjne |
+| E01 | charakterystyki modelu, mapy litowania i starzenia | E10 | stabilność odporna, wspólna funkcja Lapunowa |
+| E02 | szybkie ładowanie, 6 strategii w 6 temperaturach | E11 | ochrona baterii na postoju |
+| E03 | PI i gain scheduling, analiza częstotliwościowa | E12 | wkład kolejnych mechanizmów |
+| E04 | optymalna temperatura ładowania | E13 | czas do 80% SOH i koszt |
+| E05 | 10 lat eksploatacji w 3 klimatach | E14 | wrażliwość na parametry i użytkowanie |
+| E06 | Monte Carlo, odporność na niepewność | E15 | awaria chłodzenia, sterowanie odporne i adaptacyjne |
+| E07 | identyfikacja parametrów metodą RLS | E16 | pomiar pojemności w BMS i błąd czujnika prądu |
+| E08 | kształt degradacji na danych NASA B0005 | E17 | model starzenia na tle literatury i danych flotowych |
+| E09 | model Simulink i porównanie ze skryptem | | |
 
 Wszystkie liczby: [PODSUMOWANIE.md](Projekt/results/PODSUMOWANIE.md). Równania i metodyka: [DOKUMENTACJA.md](Projekt/docs/DOKUMENTACJA.md). Ćwiczenia: [LABORATORIUM.md](LABORATORIUM.md). Wykład: [PDF](Prezentacja/BTMS_WYKLAD_FABIANEK_FORTUNA.pdf), [PPTX](Prezentacja/BTMS_WYKLAD_FABIANEK_FORTUNA.pptx).
 
 ## Zakres ważności
 
-Współczynniki starzenia pochodzą z literatury, a nie z pomiarów tego pakietu. Wyniki służą do porównania strategii. Bezwzględne wartości SOH wymagają kalibracji na rzeczywistym ogniwie.
+Współczynniki starzenia pochodzą z literatury, a nie z pomiarów tego pakietu. Eksperyment E17 pokazuje, jak wyniki zmieniają się przy starzeniu szybszym, jak w źródle. Wyniki służą do porównania strategii. Bezwzględne wartości SOH wymagają kalibracji na rzeczywistym ogniwie.
