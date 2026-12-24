@@ -14,7 +14,7 @@ Czy bateria samochodu elektrycznego może po 10 latach zachować co najmniej 80%
 |---|---:|---:|---:|---:|---:|
 | Opole, średnio 8,5°C | 83,6% | 87,3% | 89,3% | 89,1% | 89,1% |
 | Madryt, średnio 15°C | 79,9% | 83,4% | 86,1% | 85,6% | 85,6% |
-| Dubaj, średnio 28°C | 64,4% | 68,8% | 76,5% | 80,6% | **81,6%** |
+| Dubaj, średnio 28°C | 64,4% | 68,8% | 76,4% | 80,5% | **81,5%** |
 
 | Strategia | Zasada działania |
 |---|---|
@@ -25,7 +25,7 @@ Czy bateria samochodu elektrycznego może po 10 latach zachować co najmniej 80%
 
 | Wymaganie | Wynik LIFE-PRO | Typowy BMS (STD-90) |
 |---|---|---|
-| SOH ≥ 80% po 10 latach | 89,1 / 85,6 / 81,6% | 87,3 / 83,4 / **68,8%** |
+| SOH ≥ 80% po 10 latach | 89,1 / 85,6 / 81,5% | 87,3 / 83,4 / **68,8%** |
 | utrzymanie pojemności | brak litowania, w Dubaju 11,6 roku do 80% SOH | litowanie zimą, w Dubaju 5,1 roku |
 | sterowanie ładowaniem | prąd z potencjału anody, CC-CV, SOC 65 do 85%, start przed wyjazdem | stała tablica prądu, SOC 90% |
 | temperatura rdzenia < 40°C | najwyżej 33,0°C przez 10 lat | do 41,6°C w Dubaju |
@@ -44,7 +44,7 @@ Wszystkie wymagania we wszystkich trzech klimatach spełnia tylko LIFE-PRO. Szcz
 
 ![Wkład mechanizmów](Projekt/figures/e12_ablation.png)
 
-**Przy SOC 80% anoda pracuje tylko około 100 mV nad potencjałem litu.** Przy 0°C bezpieczny prąd wynosi 0,29C, przy 25°C już 1,85C. Podgrzanie pakietu w drodze skraca ładowanie przy 0°C z 47 do 21 minut i eliminuje litowanie.
+**Przy SOC 80% anoda pracuje tylko około 100 mV nad potencjałem litu.** Przy 0°C bezpieczny prąd wynosi 0,29C, przy 25°C już 1,85C. Podgrzanie pakietu w drodze skraca ładowanie przy 0°C z 47 do 22 minut i eliminuje litowanie.
 
 ![Prąd ładowania bez litowania](Projekt/figures/e01_plating_map.png)
 
@@ -64,13 +64,19 @@ Wszystkie wymagania we wszystkich trzech klimatach spełnia tylko LIFE-PRO. Szcz
 
 ![Monte Carlo](Projekt/figures/e06_monte_carlo_madryt.png)
 
-**Sprzężenie zwrotne jest tak dokładne jak pomiar.** BMS mierzy pojemność z ładunku zliczonego czujnikiem prądu i z dwóch odczytów OCV. Błędy losowe uśrednia estymator RLS. Czujnik zawyżający prąd o 2% sprawia jednak, że pętla „widzi” zdrowszą baterię i rzeczywisty SOH w Dubaju spada do 79,7%.
+**Sprzężenie zwrotne jest tak dokładne jak pomiar.** BMS mierzy pojemność z ładunku zliczonego czujnikiem prądu i z dwóch odczytów OCV. Błędy losowe uśrednia estymator RLS. Czujnik zawyżający prąd o 2% sprawia jednak, że pętla „widzi” zdrowszą baterię i rzeczywisty SOH w Dubaju spada do 79,6%.
 
 ![Pomiar pojemności](Projekt/figures/e16_soh_estimation.png)
 
-**Model starzenia sprawdzony na tle literatury.** Starzenie kalendarzowe ma kształt modelu Schmalstiega i in. (2014) w całym zakresie temperatury i SOC, na poziomie 0,62 wartości źródłowej. Typowy BMS w modelu traci od 1,3 do 2,0% pojemności rocznie w klimacie umiarkowanym, czyli nieco mniej niż w danych flotowych Geotab (1,8% w 2024 i 2,3% w 2026 rocznie). W upale model jest bardziej pesymistyczny niż flota. Przy starzeniu jak w źródle przewaga LIFE-ADAPT nad typowym BMS w Dubaju rośnie z 11,7 do 17,4 p.p.
+**Model starzenia sprawdzony na tle literatury.** Starzenie kalendarzowe ma kształt modelu Schmalstiega i in. (2014) w całym zakresie temperatury i SOC, na poziomie 0,62 wartości źródłowej. Typowy BMS w modelu traci od 1,3 do 2,0% pojemności rocznie w klimacie umiarkowanym, czyli nieco mniej niż w danych flotowych Geotab (1,8% w 2024 i 2,3% w 2026 rocznie). W upale model jest bardziej pesymistyczny niż flota. Przy starzeniu jak w źródle przewaga LIFE-ADAPT nad typowym BMS w Dubaju rośnie z 11,7 do 17,3 p.p.
 
 ![Literatura](Projekt/figures/e17_aging_literature.png)
+
+**Pakiet z modułów potwierdza model skupiony.** Ciecz płynie kolejno przez 4 moduły i nagrzewa się po drodze. Przy szybkim ładowaniu w 35°C i przepływie 20 l/min moduły różnią się o 2,6 K. Zmiana kierunku przepływu co 120 s zmniejsza tę różnicę do 0,8 K. Gradient obniża SOH pakietu po 10 latach o 0,1 do 0,2 p.p., a rewersja przepływu usuwa tę stratę.
+
+![Pakiet z modułów](Projekt/figures/e18_module_uniformity.png)
+
+**Metoda wieloskalowa sprawdzona symulacją każdego dnia.** Symulacja 10 lat liczy w miesiącu dwie doby reprezentatywne. Ten sam układ policzony dzień po dniu, 3650 dób, daje SOH różne o najwyżej 0,09 p.p. we wszystkich klimatach.
 
 **Dłuższa trwałość obniża koszt.** W Dubaju bateria osiąga 80% pojemności po 4,1 roku z typowym BMS i po 11,6 roku z LIFE-PRO. Koszt jej zużycia spada z 42 do 17 zł na 100 km przy założonej cenie 600 zł/kWh.
 
@@ -87,7 +93,7 @@ cd Projekt
 przewodnik     % cały projekt krok po kroku, z wyjaśnieniami, około 10 min
 start_here     % menu pojedynczych eksperymentów
 panel          % interaktywny panel
-run_all        % testy i wszystkie eksperymenty, około 45 min
+run_all        % testy i wszystkie eksperymenty, około 90 min
 ```
 
 ![Panel](Projekt/figures/panel.png)
@@ -104,7 +110,8 @@ run_all        % testy i wszystkie eksperymenty, około 45 min
 | E06 | Monte Carlo, odporność na niepewność | E15 | awaria chłodzenia, sterowanie odporne i adaptacyjne |
 | E07 | identyfikacja parametrów metodą RLS | E16 | pomiar pojemności w BMS i błąd czujnika prądu |
 | E08 | kształt degradacji na danych NASA B0005 | E17 | model starzenia na tle literatury i danych flotowych |
-| E09 | model Simulink i porównanie ze skryptem | | |
+| E09 | model Simulink i porównanie ze skryptem | E18 | pakiet z 4 modułów, przepływ cieczy i jego rewersja |
+| | | E19 | weryfikacja metody wieloskalowej, symulacja każdego dnia |
 
 Wszystkie liczby: [PODSUMOWANIE.md](Projekt/results/PODSUMOWANIE.md). Równania i metodyka: [DOKUMENTACJA.md](Projekt/docs/DOKUMENTACJA.md). Ćwiczenia: [LABORATORIUM.md](LABORATORIUM.md). Wykład: [PDF](Prezentacja/BTMS_WYKLAD_FABIANEK_FORTUNA.pdf), [PPTX](Prezentacja/BTMS_WYKLAD_FABIANEK_FORTUNA.pptx).
 

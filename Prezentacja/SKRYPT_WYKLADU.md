@@ -210,13 +210,13 @@ Sesja ładowania przy 35 stopniach. Bez regulatora rdzeń osiąga 43,7 stopnia i
 
 **Mówi: Karol Fabianek**
 
-Ten slajd zestawia maksymalne temperatury przy 35 stopniach i ładowaniu od 20 do 80 procent. Strategie z regulatorem mieszczą się w okolicy 36 stopni. Kryterium czterdziestu stopni przekracza tylko wariant bez regulatora: 45,1 stopnia. Typowy BMS ładuje się 22,7 minuty. LIFE jest najchłodniejszy, 32,3 stopnia, bo chłodzi pakiet już w drodze do ładowarki, i najszybszy: 21,0 minuty. To wyniki modelu, a nie pomiary pojazdu.
+Ten slajd zestawia maksymalne temperatury przy 35 stopniach i ładowaniu od 20 do 80 procent. Strategie z regulatorem mieszczą się w okolicy 36 stopni. Kryterium czterdziestu stopni przekracza tylko wariant bez regulatora: 45,1 stopnia. Typowy BMS ładuje się 22,7 minuty. LIFE jest najchłodniejszy, 32,3 stopnia, bo chłodzi pakiet już w drodze do ładowarki, i najszybszy: 21,1 minuty. To wyniki modelu, a nie pomiary pojazdu.
 
 ### Slajd 30. Podgrzewanie w drodze skraca ładowanie ponad dwukrotnie
 
 **Mówi: Karol Fabianek**
 
-Pierwszy scenariusz: zero stopni, kierowca jedzie autostradą do szybkiej ładowarki. Typowy BMS ładuje zimną baterię według tablicy, więc trwa to 46,7 minuty. Przy wysokim SOC anoda i tak lekko się lituje, 47 ppm. Strategia LIFE wie z nawigacji, że zbliża się ładowarka, i w czasie piętnastominutowego dojazdu grzeje pakiet. Zużywa na to 1,27 kWh, czyli około dwóch procent pojemności. Potem ładuje się w 21,0 minut bez litowania. Dla porównania: ładowanie bez żadnej ochrony anody zużywa baterię około 26 razy bardziej. Warto spojrzeć na przebieg potencjału anody. Dla typowego BMS spada on poniżej zera pod koniec ładowania, czyli wtedy, gdy SOC jest już wysoki, a bateria wciąż chłodna.
+Pierwszy scenariusz: zero stopni, kierowca jedzie autostradą do szybkiej ładowarki. Typowy BMS ładuje zimną baterię według tablicy, więc trwa to 46,7 minuty. Przy wysokim SOC anoda i tak lekko się lituje, 47 ppm. Strategia LIFE wie z nawigacji, że zbliża się ładowarka, i w czasie piętnastominutowego dojazdu grzeje pakiet. Zużywa na to 1,23 kWh, czyli około dwóch procent pojemności. Potem ładuje się w 21,7 minuty bez litowania. Dla porównania: ładowanie bez żadnej ochrony anody zużywa baterię około 24 razy bardziej. Warto spojrzeć na przebieg potencjału anody. Dla typowego BMS spada on poniżej zera pod koniec ładowania, czyli wtedy, gdy SOC jest już wysoki, a bateria wciąż chłodna.
 
 > **Pokaz w MATLAB, około 2 min.** Skrypt lab3_ladowanie_i_anoda: sekcja 2 wypisuje bezpieczny prąd w funkcji temperatury, sekcja 3 porównuje STD-90 i LIFE przy 0°C. Na wykresie widać spadek potencjału anody poniżej zera dla STD-90.
 
@@ -230,7 +230,7 @@ Ten slajd odpowiada na pytanie, co się dzieje, gdy nie zdążymy podgrzać bate
 
 **Mówi: Karol Fabianek**
 
-Ten slajd zestawia sześć strategii w sześciu temperaturach otoczenia. Po lewej czas ładowania, po prawej zużycie baterii na sesję w skali logarytmicznej. Bez ochrony anody zużycie w zimnie rośnie o dwa rzędy wielkości. Typowa tablica BMS chroni, ale kosztem czasu. Przy minus dziesięciu stopniach nie kończy ładowania nawet w ciągu dwóch godzin, dlatego jej punkt jest obcięty na wartości 120 minut. Strategia LIFE utrzymuje około 21 minut w całym zakresie od minus dziesięciu do czterdziestu stopni. Oddaję głos Pawłowi.
+Ten slajd zestawia sześć strategii w sześciu temperaturach otoczenia. Po lewej czas ładowania, po prawej zużycie baterii na sesję w skali logarytmicznej. Bez ochrony anody zużycie w zimnie rośnie o dwa rzędy wielkości. Typowa tablica BMS chroni, ale kosztem czasu. Przy minus dziesięciu stopniach nie kończy ładowania nawet w ciągu dwóch godzin, dlatego jej punkt jest obcięty na wartości 120 minut. Strategia LIFE utrzymuje od 21 do 22 minut w całym zakresie od minus dziesięciu do czterdziestu stopni. Oddaję głos Pawłowi.
 
 ## Część: Adaptacja i trwałość
 
@@ -262,7 +262,7 @@ Teraz nadrzędna pętla stanu zdrowia. Raz w miesiącu system zarządzania bater
 
 **Mówi: Paweł Fortuna**
 
-Oto główny wynik dla trwałości. W Opolu cel spełnia każda strategia, bo chłodny klimat sam chroni baterię. W Madrycie odpada ładowanie do stu procent: 79,9 procent. Już ograniczenie do dziewięćdziesięciu daje 83,4, a LIFE 86,1 procent. W Dubaju typowy BMS kończy z 64,4 procent, wersja z limitem dziewięćdziesięciu procent z 68,8, LIFE z 76,5. Dopiero pętla adaptacyjna utrzymuje 80,6 procent, a LIFE-PRO, o którym powiem za chwilę, 81,6 procent. Linia kropkowana to trajektoria odniesienia, którą śledzi regulator nadrzędny. Różnice między klimatami wynikają głównie z temperatury postoju, bo przez większość doby samochód stoi, a starzenie kalendarzowe rośnie wykładniczo z temperaturą.
+Oto główny wynik dla trwałości. W Opolu cel spełnia każda strategia, bo chłodny klimat sam chroni baterię. W Madrycie odpada ładowanie do stu procent: 79,9 procent. Już ograniczenie do dziewięćdziesięciu daje 83,4, a LIFE 86,1 procent. W Dubaju typowy BMS kończy z 64,4 procent, wersja z limitem dziewięćdziesięciu procent z 68,8, LIFE z 76,4. Dopiero pętla adaptacyjna utrzymuje 80,5 procent, a LIFE-PRO, o którym powiem za chwilę, 81,5 procent. Linia kropkowana to trajektoria odniesienia, którą śledzi regulator nadrzędny. Różnice między klimatami wynikają głównie z temperatury postoju, bo przez większość doby samochód stoi, a starzenie kalendarzowe rośnie wykładniczo z temperaturą.
 
 ### Slajd 38. Składniki utraty pojemności po 10 latach
 
@@ -288,13 +288,13 @@ Tak działa pętla adaptacyjna. Lewy wykres to poziom ochrony lambda. W Opolu i 
 
 **Mówi: Paweł Fortuna**
 
-Uczciwy bilans kosztów. Lewy wykres to energia zarządzania termicznego. W Dubaju pętla adaptacyjna zużywa 413 kWh rocznie, głównie na chłodzenie zaparkowanego auta podłączonego do sieci. To około dziesięciu procent energii jazdy. Środkowy wykres pokazuje średni SOC, czyli zapas zasięgu: w Dubaju spada do około sześćdziesięciu procent. Prawy pokazuje średni czas szybkiego ładowania w trasie: 35 minut, bo pętla obniża prąd. Ten czas zależy też od SOC przy przyjeździe. W klimacie umiarkowanym koszty są pomijalne.
+Uczciwy bilans kosztów. Lewy wykres to energia zarządzania termicznego. W Dubaju pętla adaptacyjna zużywa 417 kWh rocznie, głównie na chłodzenie zaparkowanego auta podłączonego do sieci. To około dziesięciu procent energii jazdy. Środkowy wykres pokazuje średni SOC, czyli zapas zasięgu: w Dubaju spada do około sześćdziesięciu procent. Prawy pokazuje średni czas szybkiego ładowania w trasie: 35 minut, bo pętla obniża prąd. Ten czas zależy też od SOC przy przyjeździe. W klimacie umiarkowanym koszty są pomijalne.
 
 ### Slajd 42. LIFE-PRO chłodzi baterię także bez ładowarki
 
 **Mówi: Paweł Fortuna**
 
-Został jeden problem. W Dubaju auto stoi w pracy bez ładowarki i rdzeń dochodzi do 41,5 stopnia. Strategia LIFE-PRO chłodzi wtedy pakiet energią z baterii, gdy temperatura przekroczy 32 stopnie, a SOC jest wyższy niż 30 procent. Rdzeń zatrzymuje się na 33 stopniach, a SOH po dziesięciu latach rośnie z 80,6 do 81,6 procent. Kosztuje to 43 kilowatogodziny rocznie. Prawy wykres pokazuje dobór progu: im niższy, tym lepsza trwałość i większe zużycie energii.
+Został jeden problem. W Dubaju auto stoi w pracy bez ładowarki i rdzeń dochodzi do 41,5 stopnia. Strategia LIFE-PRO chłodzi wtedy pakiet energią z baterii, gdy temperatura przekroczy 32 stopnie, a SOC jest wyższy niż 30 procent. Rdzeń zatrzymuje się na 33 stopniach, a SOH po dziesięciu latach rośnie z 80,5 do 81,5 procent. Kosztuje to 41 kilowatogodzin rocznie. Prawy wykres pokazuje dobór progu: im niższy, tym lepsza trwałość i większe zużycie energii.
 
 ### Slajd 43. Czas do spadku SOH do 80% i koszt na 100 km
 
@@ -320,7 +320,7 @@ Zmienialiśmy też po jednym parametrze naraz. Najsilniej działa liczba szybkic
 
 **Mówi: Karol Fabianek**
 
-Pętla stanu zdrowia potrzebuje co miesiąc pomiaru pojemności, a BMS nie zna jej wprost. Liczy ją z całki prądu między dwoma odczytami napięcia spoczynkowego, które zamienia na SOC przez charakterystykę OCV. Lewy wykres pokazuje dokładność tego pomiaru. Im szersze okno SOC i dokładniejszy pomiar napięcia, tym mniejszy błąd. Przy oknie od 30 do 80 procent i szumie 5 miliwoltów odchylenie wynosi około 0,8 punktu procentowego, a estymator RLS dodatkowo je uśrednia. Inaczej jest z błędem stałym. Czujnik prądu, który zawyża pomiar o 2 procent, sprawia, że BMS widzi zdrowszą baterię. Pętla zmniejsza ochronę i rzeczywisty SOH w Dubaju spada z 80,6 do 79,7 procent. Wniosek dla sterowania jest ogólny: sprzężenie zwrotne jest tak dokładne jak pomiar. Czujnik prądu wymaga kalibracji lepszej niż 1 procent.
+Pętla stanu zdrowia potrzebuje co miesiąc pomiaru pojemności, a BMS nie zna jej wprost. Liczy ją z całki prądu między dwoma odczytami napięcia spoczynkowego, które zamienia na SOC przez charakterystykę OCV. Lewy wykres pokazuje dokładność tego pomiaru. Im szersze okno SOC i dokładniejszy pomiar napięcia, tym mniejszy błąd. Przy oknie od 30 do 80 procent i szumie 5 miliwoltów odchylenie wynosi około 0,8 punktu procentowego, a estymator RLS dodatkowo je uśrednia. Inaczej jest z błędem stałym. Czujnik prądu, który zawyża pomiar o 2 procent, sprawia, że BMS widzi zdrowszą baterię. Pętla zmniejsza ochronę i rzeczywisty SOH w Dubaju spada z 80,5 do 79,6 procent. Wniosek dla sterowania jest ogólny: sprzężenie zwrotne jest tak dokładne jak pomiar. Czujnik prądu wymaga kalibracji lepszej niż 1 procent.
 
 ### Slajd 47. Awaria chłodzenia podczas szybkiego ładowania przy 35°C
 
@@ -338,7 +338,7 @@ Model porównaliśmy z prawdziwymi danymi NASA dla ogniwa B0005. Dopasowujemy mo
 
 **Mówi: Karol Fabianek**
 
-Sprawdziliśmy też sam model starzenia. Lewy wykres porównuje starzenie kalendarzowe z modelem Schmalstiega i współpracowników, z którego pochodzi postać równań. Nasz model ma ten sam kształt w całym zakresie temperatury, ale na poziomie 0,62 wartości źródłowej, bo skalibrowaliśmy go na 9 procent po dziesięciu latach w 25 stopniach. Linia kropkowana to poprzednia wersja modelu: zaniżała wpływ temperatury, co w Dubaju dawało zbyt optymistyczne wyniki. Prawy wykres porównuje typowy BMS z danymi flotowymi firmy Geotab: 1,8 procent utraty rocznie w badaniu z 2024 roku i 2,3 procent w aktualizacji ze stycznia 2026. W klimacie umiarkowanym model daje od 1,3 do 2,0 procent, czyli nieco mniej. W upale jest bardziej pesymistyczny niż flota. Gdyby starzenie było takie jak w źródle, LIFE-PRO miałby w Dubaju 76 procent, a przewaga LIFE-ADAPT nad typowym BMS wzrosłaby z 11,7 do 17,4 punktu. Ranking strategii nie zależy więc od poziomu starzenia, a wartości bezwzględne wymagają kalibracji.
+Sprawdziliśmy też sam model starzenia. Lewy wykres porównuje starzenie kalendarzowe z modelem Schmalstiega i współpracowników, z którego pochodzi postać równań. Nasz model ma ten sam kształt w całym zakresie temperatury, ale na poziomie 0,62 wartości źródłowej, bo skalibrowaliśmy go na 9 procent po dziesięciu latach w 25 stopniach. Linia kropkowana to poprzednia wersja modelu: zaniżała wpływ temperatury, co w Dubaju dawało zbyt optymistyczne wyniki. Prawy wykres porównuje typowy BMS z danymi flotowymi firmy Geotab: 1,8 procent utraty rocznie w badaniu z 2024 roku i 2,3 procent w aktualizacji ze stycznia 2026. W klimacie umiarkowanym model daje od 1,3 do 2,0 procent, czyli nieco mniej. W upale jest bardziej pesymistyczny niż flota. Gdyby starzenie było takie jak w źródle, LIFE-PRO miałby w Dubaju 76 procent, a przewaga LIFE-ADAPT nad typowym BMS wzrosłaby z 11,7 do 17,3 punktu. Ranking strategii nie zależy więc od poziomu starzenia, a wartości bezwzględne wymagają kalibracji.
 
 ### Slajd 50. Niezależny model blokowy potwierdza wyniki
 
@@ -352,7 +352,7 @@ Wyniki sprawdziliśmy drugą, niezależną implementacją w postaci modelu bloko
 
 **Mówi: Karol Fabianek**
 
-Krytyczna ocena. Współczynniki starzenia pochodzą z literatury, a nie z badań tego konkretnego ogniwa. Pakiet modelujemy jako jedno uśrednione ogniwo, bez rozrzutu parametrów. Litowanie opisujemy modelem progowym, a nie pełnym modelem elektrochemicznym. Klimat to sinusoida bez nasłonecznienia, a charakterystykę OCV przyjmujemy bez histerezy. Jak się przed tym bronimy? Model przechodzi weryfikację numeryczną: bilans energii i ładunku, zbieżność względem kroku, ograniczenie napięcia i zbieżność obserwatora. Do tego Monte Carlo z dwoma kształtami degradacji, dane NASA i przede wszystkim pętla reagująca na zmierzone SOH. Liczby służą do porównania strategii, a wartości bezwzględne wymagają kalibracji na konkretnym ogniwie. Oddaję głos Pawłowi.
+Krytyczna ocena. Współczynniki starzenia pochodzą z literatury, a nie z badań tego konkretnego ogniwa. Pomijamy gradient temperatury wewnątrz modułu i rozrzut rezystancji ogniw. Litowanie opisujemy modelem progowym, a nie pełnym modelem elektrochemicznym. Klimat to sinusoida bez nasłonecznienia, a charakterystykę OCV przyjmujemy bez histerezy. Jak się przed tym bronimy? Model przechodzi weryfikację numeryczną: bilans energii i ładunku, zbieżność względem kroku, ograniczenie napięcia i zbieżność obserwatora. Do tego Monte Carlo z dwoma kształtami degradacji, dane NASA i przede wszystkim pętla reagująca na zmierzone SOH. Uproszczenia sprawdziliśmy też wprost. Model czterech modułów chłodzonych szeregowo zmienia SOH po dziesięciu latach najwyżej o 0,2 punktu, a symulacja każdego dnia zamiast dwóch dni reprezentatywnych najwyżej o 0,09 punktu. Liczby służą do porównania strategii, a wartości bezwzględne wymagają kalibracji na konkretnym ogniwie. Oddaję głos Pawłowi.
 
 ## Część: Podsumowanie
 
@@ -360,13 +360,13 @@ Krytyczna ocena. Współczynniki starzenia pochodzą z literatury, a nie z bada�
 
 **Mówi: Paweł Fortuna** (zmiana prowadzącego)
 
-Wracamy do wymagań z początku wykładu. Pierwsze: 80 procent pojemności po dziesięciu latach. LIFE-PRO ma 89,1 procent w Opolu, 85,6 w Madrycie i 81,6 w Dubaju, a typowy BMS w Dubaju tylko 68,8. Drugie: utrzymanie pojemności. Strategie LIFE nie litują anody, a w Dubaju czas do 80 procent rośnie z 5,1 do 11,6 roku. Trzecie: sterowanie parametrami ładowania. Prąd wynika z potencjału anody, napięcie z fazy CV, a docelowy SOC i limit prądu DC ustawia pętla adaptacyjna. Czwarte: temperatura. Rdzeń w pracy nie przekracza 33 stopni przez dziesięć lat. Pokazujemy też granice. LIFE-ADAPT spełnia wymaganie SOH w Dubaju, ale po postoju rdzeń osiąga 41,5 stopnia. Dlatego wszystkie cztery wymagania we wszystkich klimatach spełnia tylko LIFE-PRO. Ostatni wiersz przypomina, że wynik w Dubaju zależy od dokładności czujnika prądu i od poziomu starzenia ogniwa.
+Wracamy do wymagań z początku wykładu. Pierwsze: 80 procent pojemności po dziesięciu latach. LIFE-PRO ma 89,1 procent w Opolu, 85,6 w Madrycie i 81,5 w Dubaju, a typowy BMS w Dubaju tylko 68,8. Drugie: utrzymanie pojemności. Strategie LIFE nie litują anody, a w Dubaju czas do 80 procent rośnie z 5,1 do 11,6 roku. Trzecie: sterowanie parametrami ładowania. Prąd wynika z potencjału anody, napięcie z fazy CV, a docelowy SOC i limit prądu DC ustawia pętla adaptacyjna. Czwarte: temperatura. Rdzeń w pracy nie przekracza 33 stopni przez dziesięć lat. Pokazujemy też granice. LIFE-ADAPT spełnia wymaganie SOH w Dubaju, ale po postoju rdzeń osiąga 41,5 stopnia. Dlatego wszystkie cztery wymagania we wszystkich klimatach spełnia tylko LIFE-PRO. Ostatni wiersz przypomina, że wynik w Dubaju zależy od dokładności czujnika prądu i od poziomu starzenia ogniwa.
 
 ### Slajd 53. Wnioski
 
 **Mówi: Paweł Fortuna**
 
-Podsumujmy w sześciu punktach. Po pierwsze, dominujący mechanizm starzenia zależy od klimatu: w gorącym jest to starzenie kalendarzowe, w zimnym litowanie anody. Po drugie, sposób ładowania ma większy wpływ niż samo chłodzenie: niższy docelowy SOC i ładowanie kończone przed wyjazdem podnoszą SOH w Madrycie o ponad sześć punktów procentowych. Po trzecie, temperatura szybkiego ładowania ma optimum, a podgrzanie skraca ładowanie zimą ponad dwukrotnie bez litowania. Po czwarte, gain scheduling wyrównuje dynamikę pętli chłodzenia, a wspólna funkcja Lapunowa potwierdza jej stabilność. Po piąte, sprzężenie od zmierzonego SOH czyni wynik odpornym na błędy modelu starzenia. Po szóste, w gorącym klimacie pętla osiąga nasycenie, więc wymaganie 80 procent jest spełnione z małym zapasem. Chłodzenie na postoju obniża temperaturę rdzenia do 33 stopni i daje 81,6 procent.
+Podsumujmy w sześciu punktach. Po pierwsze, dominujący mechanizm starzenia zależy od klimatu: w gorącym jest to starzenie kalendarzowe, w zimnym litowanie anody. Po drugie, sposób ładowania ma większy wpływ niż samo chłodzenie: niższy docelowy SOC i ładowanie kończone przed wyjazdem podnoszą SOH w Madrycie o ponad sześć punktów procentowych. Po trzecie, temperatura szybkiego ładowania ma optimum, a podgrzanie skraca ładowanie zimą ponad dwukrotnie bez litowania. Po czwarte, gain scheduling wyrównuje dynamikę pętli chłodzenia, a wspólna funkcja Lapunowa potwierdza jej stabilność. Po piąte, sprzężenie od zmierzonego SOH czyni wynik odpornym na błędy modelu starzenia. Po szóste, w gorącym klimacie pętla osiąga nasycenie, więc wymaganie 80 procent jest spełnione z małym zapasem. Chłodzenie na postoju obniża temperaturę rdzenia do 33 stopni i daje 81,5 procent.
 
 ### Slajd 54. Bibliografia
 

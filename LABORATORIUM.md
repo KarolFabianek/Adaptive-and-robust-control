@@ -68,7 +68,7 @@ T =  25°C, SOC 80%:  I_max = 1.85C  (324 A na pakiet)
 T =  35°C, SOC 80%:  I_max = 3.56C  (624 A na pakiet)
 
 STD_90: 46.7 min, phi_min =  -5.0 mV, litowanie   47 ppm
-LIFE:   21.0 min, phi_min =  48.9 mV, litowanie    0 ppm, podgrzewanie 1.27 kWh
+LIFE:   21.7 min, phi_min =  51.0 mV, litowanie    0 ppm, podgrzewanie 1.23 kWh
 ograniczenie bazowe     aktywne przez 100.0% czasu ładowania
 ograniczenie profil     aktywne przez   0.0% czasu ładowania
 ograniczenie termiczne  aktywne przez   0.0% czasu ładowania
@@ -88,12 +88,12 @@ ograniczenie CV         aktywne przez   0.0% czasu ładowania
 ```
 STD_100    SOH po 10 latach  64.4%, straty: kalendarzowe 22.2, cykliczne 13.4, litowanie 0.0 p.p., energia BTMS   29 kWh/rok
 STD_90     SOH po 10 latach  68.8%, straty: kalendarzowe 20.2, cykliczne 11.0, litowanie 0.0 p.p., energia BTMS   31 kWh/rok
-LIFE       SOH po 10 latach  76.5%, straty: kalendarzowe 14.7, cykliczne  8.8, litowanie 0.0 p.p., energia BTMS  166 kWh/rok
-LIFE_ADAPT SOH po 10 latach  80.6%, straty: kalendarzowe 11.8, cykliczne  7.6, litowanie 0.0 p.p., energia BTMS  413 kWh/rok
-LIFE_PRO   SOH po 10 latach  81.6%, straty: kalendarzowe 10.7, cykliczne  7.7, litowanie 0.0 p.p., energia BTMS  456 kWh/rok
+LIFE       SOH po 10 latach  76.4%, straty: kalendarzowe 14.7, cykliczne  8.9, litowanie 0.0 p.p., energia BTMS  167 kWh/rok
+LIFE_ADAPT SOH po 10 latach  80.5%, straty: kalendarzowe 11.8, cykliczne  7.7, litowanie 0.0 p.p., energia BTMS  417 kWh/rok
+LIFE_PRO   SOH po 10 latach  81.5%, straty: kalendarzowe 10.7, cykliczne  7.8, litowanie 0.0 p.p., energia BTMS  458 kWh/rok
 ```
 
-**Wniosek:** w gorącym klimacie wymaganie 80% spełniają tylko strategie z pętlą adaptacyjną, kosztem energii chłodzenia. Chłodzenie na postoju w LIFE-PRO dodaje 1,0 p.p. za 43 kWh/rok. W Opolu i Madrycie pętla sama łagodzi ochronę, λ spada do 0.
+**Wniosek:** w gorącym klimacie wymaganie 80% spełniają tylko strategie z pętlą adaptacyjną, kosztem energii chłodzenia. Chłodzenie na postoju w LIFE-PRO dodaje 1,0 p.p. za 41 kWh/rok. W Opolu i Madrycie pętla sama łagodzi ochronę, λ spada do 0.
 
 ## Lab 5. Simulink
 

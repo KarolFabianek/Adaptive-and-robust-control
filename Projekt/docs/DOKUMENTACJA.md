@@ -99,6 +99,16 @@ Element wykonawczy u ∈ [−1, 1]:
 
 Równania cieplne całkujemy **niejawną metodą Eulera**: w każdym kroku rozwiązujemy układ 2×2. Metoda jest bezwarunkowo stabilna, więc postój symulujemy z krokiem 60 s. Dzięki temu symulacja 10 lat eksploatacji trwa kilka sekund. Bilans energii jest spełniony z dokładnością 10⁻⁹ J na krok (test T1).
 
+W jeździe moc układu termicznego (pompa, chiller, grzałka) pobiera bateria razem z mocą napędu. Przy ładowaniu pokrywa ją ładowarka. Chłodzenie postojowe w LIFE-PRO zasila bateria.
+
+### 2.4 Pakiet z modułów chłodzonych szeregowo (E18)
+
+Model z punktu 2.3 opisuje średnią temperaturę pakietu. W pakiecie ciecz płynie kolejno przez moduły i nagrzewa się po drodze, więc moduł przy wylocie jest cieplejszy od modułu przy wlocie. W E18 pakiet ma 4 moduły (`P.n_mod = 4`). Ciecz o pojemności cieplnej strumienia G_fluid = 1200 W/K (około 20 l/min glikolu 50%) nagrzewa się o Q̇_act/G_fluid. Moduł k ma w stanie ustalonym odchyłkę od średniej
+
+$$\Delta T_k = \left(\frac{k - 1/2}{n} - \frac{1}{2}\right)\frac{\dot Q_{act}}{G_{fluid}}$$
+
+Średnia odchyłek wynosi zero, więc bilans energii pakietu się nie zmienia (test T21). Odchyłki dążą do stanu ustalonego ze stałą czasową (C_c + C_s)/(G_cool·|u| + G_amb), czyli około 7 min przy pełnym przepływie i 2,3 h bez przepływu. Potencjał anody, litowanie i starzenie liczymy osobno dla każdego modułu w jego temperaturze. Moduły są połączone szeregowo, więc pojemność pakietu wyznacza najsłabszy moduł. Bez gradientu i rozrzutu model modułowy daje wynik modelu skupionego (test T22). Okresowa zmiana kierunku przepływu (`P.flow_rev_s`) zamienia rolami moduły przy wlocie i wylocie. Ten sposób chłodzenia opisali Mahamud i Park (2011) dla przepływu powietrza.
+
 ---
 
 ## 3. Model starzenia
@@ -203,7 +213,7 @@ Trajektoria odniesienia kończy się na 82%, czyli z zapasem 2 p.p. nad celem. W
 
 ### 5.1 Sesja szybkiego ładowania (E02–E04, E09)
 
-Każda sesja zaczyna się od 15 min jazdy autostradą (30 kW) do ładowarki. W tym czasie LIFE podgrzewa albo schładza pakiet. Potem następuje ładowanie od 20 do 80% SOC z krokiem 1 s. Wskaźniki: czas, T_c,max, energia układu termicznego, minimalny potencjał anody, litowanie oraz utrata pojemności na sesję w ppm, liczona przy stanie baterii po około 3 latach.
+Każda sesja zaczyna się od 15 min jazdy autostradą (30 kW) do ładowarki. W tym czasie LIFE podgrzewa albo schładza pakiet. SOC na początku jazdy dobrano tak, aby pakiet bez układu termicznego dojeżdżał do ładowarki z SOC 20%. Energię układu termicznego w jeździe pobiera bateria, więc LIFE przy 0°C dojeżdża z SOC 18%. Potem następuje ładowanie do 80% SOC z krokiem 1 s. Wskaźniki: czas, T_c,max, energia układu termicznego, minimalny potencjał anody, litowanie oraz utrata pojemności na sesję w ppm, liczona przy stanie baterii po około 3 latach.
 
 ### 5.2 Symulacja 10 lat (E05, E06). Metoda wieloskalowa
 
@@ -212,7 +222,7 @@ W każdym z 120 miesięcy symulujemy dwa reprezentatywne dni:
 - **dzień roboczy:** dom z wallboxem 11 kW (00 do 07), jazda 30 min, praca bez wtyczki (07:30 do 17), jazda 30 min, dom (17:30 do 24). Razem 41 km/dzień przy 17 kWh/100 km,
 - **dzień w trasie (2 razy w miesiącu):** 150 km autostradą (23 kWh/100 km), szybkie ładowanie do 80%, 150 km powrotu.
 
-Stres starzenia doby mnożymy przez liczbę dni. Raz w miesiącu aktualizujemy SOH, które zmienia pojemność i rezystancje w kolejnym miesiącu. Każda strategia przejeżdża ten sam dystans.
+Stres starzenia doby mnożymy przez liczbę dni. Raz w miesiącu aktualizujemy SOH, które zmienia pojemność i rezystancje w kolejnym miesiącu. Każda strategia przejeżdża ten sam dystans. Dokładność tej metody sprawdza E19: symulacja każdego z 3650 dni zmienia SOH po 10 latach o mniej niż 0,1 p.p.
 
 Klimaty (sinusoida roczna i dobowa, przybliżenie średnich klimatycznych):
 
@@ -243,9 +253,9 @@ Klimaty (sinusoida roczna i dobowa, przybliżenie średnich klimatycznych):
 | GS | 22,6 / 32,0 | 22,6 / 34,8 | 22,6 / 36,6 | 2582 ppm |
 | GS-SAFE | 22,6 / 30,5 | 22,6 / 32,2 | 22,6 / 36,4 | 2582 ppm |
 | STD-90 | **46,7** / 22,3 | 22,7 / 35,3 | 22,7 / 36,3 | 47 ppm |
-| **LIFE** | **21,0** / 31,5 | 21,0 / 32,2 | 21,0 / 32,3 | **0** |
+| **LIFE** | **21,7** / 31,5 | 21,0 / 32,2 | 21,1 / 32,3 | **0** |
 
-Przy 0°C LIFE zużywa 1,27 kWh na podgrzanie w trasie. W zamian ładuje się 2,2× szybciej niż typowy BMS i w ogóle nie lituje anody. Strategie bez limitu anody tracą przy 0°C około 2600 ppm pojemności na jedną sesję. To około 26× więcej niż LIFE.
+Przy 0°C LIFE zużywa 1,23 kWh z baterii na podgrzanie w trasie i dojeżdża z SOC 18% zamiast 20%. Mimo to ładuje się do 80% w 21,7 min zamiast 46,7 min, czyli 2,1× szybciej niż typowy BMS, i w ogóle nie lituje anody. Strategie bez limitu anody tracą przy 0°C około 2600 ppm pojemności na jedną sesję. To około 24× więcej niż LIFE.
 
 ![Sesja 0°C](../figures/e02_session_0C.png)
 ![Sesja 35°C](../figures/e02_session_35C.png)
@@ -278,22 +288,22 @@ Gdy bateria ma 5°C, strategia bez limitu anody traci 2253 ppm na sesję. LIFE t
 |---|---:|---:|---:|---:|---:|
 | Opole | 83,6% | 87,3% | 89,3% | 89,1% | 89,1% |
 | Madryt | **79,9%** ✗ | 83,4% | 86,1% | 85,6% | 85,6% |
-| Dubaj | **64,4%** ✗ | **68,8%** ✗ | **76,5%** ✗ | **80,6%** ✓ | **81,6%** ✓ |
+| Dubaj | **64,4%** ✗ | **68,8%** ✗ | **76,4%** ✗ | **80,5%** ✓ | **81,5%** ✓ |
 
 | Koszt (Dubaj) | STD-100 | STD-90 | LIFE | LIFE-ADAPT | LIFE-PRO |
 |---|---:|---:|---:|---:|---:|
-| energia termiczna [kWh/rok] | 29 | 31 | 166 | 413 | 456 |
-| średni SOC [%] (zapas zasięgu) | 96,4 | 86,6 | 68,2 | 59,2 | 59,3 |
+| energia termiczna [kWh/rok] | 29 | 31 | 167 | 417 | 458 |
+| średni SOC [%] (zapas zasięgu) | 96,4 | 86,6 | 68,1 | 58,8 | 59,1 |
 | docelowy SOC ładowania AC [%] | 100 | 90 | 79 | 69 (średnio) | 70 (średnio) |
 
-LIFE-PRO różni się od LIFE-ADAPT tylko chłodzeniem na postoju bez ładowarki. W Opolu i Madrycie pakiet na postoju nie przekracza progu 33°C, więc obie strategie dają ten sam wynik. W Dubaju chłodzenie postojowe dodaje 1,0 p.p. SOH za 43 kWh/rok.
+LIFE-PRO różni się od LIFE-ADAPT tylko chłodzeniem na postoju bez ładowarki. Chłodzenie włącza się, gdy rdzeń przekroczy 33°C (próg 32°C z histerezą 1 K). W Opolu i Madrycie pakiet na postoju nie osiąga tej temperatury, więc obie strategie dają ten sam wynik. W Dubaju chłodzenie postojowe dodaje 1,0 p.p. SOH za 41 kWh/rok.
 
 Najważniejsze obserwacje:
 
 - **W gorącym klimacie dominuje starzenie kalendarzowe:** w Dubaju STD-100 traci 22,2% kalendarzowo. LIFE-ADAPT ogranicza to do 11,8% przez niższy SOC postoju i chłodzenie z sieci, gdy auto stoi z wtyczką.
 - **W zimnym klimacie problemem jest litowanie:** w Opolu STD-100 traci 3,6% przez litowanie przy zimowym ładowaniu AC do 100%. LIFE ma 0% litowania we wszystkich klimatach.
 - **Pętla adaptacyjna rozdziela ochronę tam, gdzie jest potrzebna:** w Opolu i Madrycie λ spada do 0 (SOC do 85%, komfort). W Dubaju λ przekracza 0,95 po 3 latach i do końca pozostaje przy nasyceniu λ = 1. To typowy przykład nasycenia elementu wykonawczego: cel 82% nie jest osiągalny, ale 80% tak.
-- **Uczciwy koszt:** 80% SOH w Dubaju kosztuje około 410 kWh/rok energii termicznej (około 10% energii jazdy) i średni SOC 60%.
+- **Uczciwy koszt:** 80% SOH w Dubaju kosztuje około 420 kWh/rok energii termicznej (około 10% energii jazdy) i średni SOC 59%.
 
 Uwaga do T_c,max: w Dubaju pakiet nagrzewa się do około 41,5°C na parkingu bez wtyczki (otoczenie 42°C). To nie jest efekt ładowania, a BTMS nie działa w uśpieniu. Rozwiązanie opisuje eksperyment E11.
 
@@ -320,8 +330,8 @@ Regulator zna tylko parametry nominalne. „Rzeczywisty” pakiet ma losowe:
 | Strategia | średnie SOH | odch. std. | min | spełnia cel 80% |
 |---|---:|---:|---:|---:|
 | STD-90 | 82,4% | 3,95 p.p. | 71,4% | 76% |
-| LIFE | 86,1% | 3,15 p.p. | 78,5% | 94% |
-| LIFE-ADAPT | 85,8% | 2,86 p.p. | 79,8% | 98% |
+| LIFE | 86,1% | 3,16 p.p. | 78,4% | 94% |
+| LIFE-ADAPT | 85,7% | 2,86 p.p. | 79,8% | 98% |
 
 Strategie w pętli otwartej dziedziczą całą niepewność modelu starzenia. LIFE-ADAPT mierzy SOH i koryguje parametry ładowania, więc zawęża rozkład. To jest istota sterowania odpornego przez sprzężenie zwrotne.
 
@@ -389,12 +399,12 @@ W Dubaju auto stoi 9,5 godziny dziennie bez ładowarki przy temperaturze do 42,5
 
 | Dubaj | LIFE-ADAPT | LIFE-PRO |
 |---|---:|---:|
-| SOH po 10 latach | 80,6% | 81,6% |
+| SOH po 10 latach | 80,5% | 81,5% |
 | najwyższa Tc w pracy | 41,5°C | 33,0°C |
 | miesiące z Tc powyżej 40°C | 30 | 0 |
-| energia układu termicznego | 413 kWh/rok | 456 kWh/rok |
+| energia układu termicznego | 417 kWh/rok | 458 kWh/rok |
 
-W Opolu i Madrycie próg nie jest przekraczany, więc obie strategie dają ten sam wynik. Niższy próg dalej poprawia trwałość: 26°C daje 82,5% kosztem 540 kWh/rok.
+W Opolu i Madrycie próg nie jest przekraczany, więc obie strategie dają ten sam wynik. Niższy próg dalej poprawia trwałość: 26°C daje 82,5% kosztem 542 kWh/rok.
 
 ![Ochrona na postoju](../figures/e11_parking_protection.png)
 
@@ -406,13 +416,13 @@ Mechanizmy dodawane są po kolei do strategii STD-100. Zmiana SOH po 10 latach w
 |---|---:|---:|---:|
 | docelowy SOC 79% zamiast 100% | +5,2 | +4,7 | +7,2 |
 | ładowanie kończone przed wyjazdem | +0,8 | +1,3 | +2,4 |
-| limit anody i podgrzewanie | −0,9 | −0,7 | −0,4 |
-| chłodzenie GS w jeździe | +0,7 | +0,8 | +1,8 |
+| limit anody i podgrzewanie | −1,0 | −0,7 | −0,4 |
+| chłodzenie GS w jeździe | +0,7 | +0,8 | +1,7 |
 | chłodzenie przy ładowarce | 0,0 | 0,0 | +1,2 |
 | pętla SOH | −0,2 | −0,5 | +4,1 |
 | chłodzenie postojowe | 0,0 | 0,0 | +1,0 |
 
-Przy SOC do 79% litowanie w codziennej eksploatacji już nie występuje, więc limit anody i podgrzewanie nie zwiększają trwałości. Podgrzany pakiet szybciej traci pojemność przez wzrost SEI, co kosztuje od 0,4 do 0,9 p.p. Zyskiem jest czas: 21 zamiast 47 minut ładowania przy 0°C (E02), bez ryzyka litowania przy pełniejszej baterii. W Opolu i Madrycie pętla SOH oddaje część trwałości jako zasięg, podnosząc docelowy SOC do 85%. Wkład zależy od kolejności dodawania.
+Przy SOC do 79% litowanie w codziennej eksploatacji już nie występuje, więc limit anody i podgrzewanie nie zwiększają trwałości. Podgrzany pakiet szybciej traci pojemność przez wzrost SEI, co kosztuje od 0,4 do 1,0 p.p. Zyskiem jest czas: 22 zamiast 47 minut ładowania przy 0°C (E02), bez ryzyka litowania przy pełniejszej baterii. W Opolu i Madrycie pętla SOH oddaje część trwałości jako zasięg, podnosząc docelowy SOC do 85%. Wkład zależy od kolejności dodawania.
 
 ![Wkład mechanizmów](../figures/e12_ablation.png)
 
@@ -422,7 +432,7 @@ Przy SOC do 79% litowanie w codziennej eksploatacji już nie występuje, więc l
 |---|---:|---:|---:|---:|---:|
 | Opole | 13,0 | 19,4 | ponad 25 | ponad 25 | ponad 25 |
 | Madryt | 9,9 | 13,5 | 17,7 | 16,7 | 16,7 |
-| Dubaj | 4,1 | 5,1 | 7,8 | 10,5 | 11,6 |
+| Dubaj | 4,1 | 5,1 | 7,7 | 10,5 | 11,6 |
 
 Koszt na 100 km to cena pakietu podzielona przez czas do 80% SOH, powiększona o energię układu termicznego i podzielona przez roczny przebieg 21,2 tys. km. Założenia: 600 zł za kWh pojemności i 1 zł za kWh energii. Wartości powyżej 10 lat są ekstrapolacją modelu starzenia.
 
@@ -496,12 +506,12 @@ Odchylenie miesięcznego pomiaru SOH maleje z szerokością okna i dokładności
 
 | LIFE-ADAPT, Dubaj | rzeczywisty SOH po 10 latach | SOH według BMS |
 |---|---:|---:|
-| pomiar idealny z szumem 0,5 p.p. | 80,6% | 80,4% |
-| BMS, czujnik prądu bez błędu | 80,6% | 80,2% |
-| BMS, czujnik prądu −2% | 81,0% | 78,9% |
-| BMS, czujnik prądu +2% | **79,7%** | 80,8% |
+| pomiar idealny z szumem 0,5 p.p. | 80,5% | 80,4% |
+| BMS, czujnik prądu bez błędu | 80,5% | 80,1% |
+| BMS, czujnik prądu −2% | 80,9% | 78,8% |
+| BMS, czujnik prądu +2% | **79,6%** | 80,8% |
 
-Błąd losowy pomiaru nie zmienia wyniku. Błąd wzmocnienia czujnika prądu przenosi się na pomiar wprost, bo uśrednianie usuwa tylko błędy losowe. Czujnik zawyżający prąd o 2% sprawia, że BMS „widzi” zdrowszą baterię, zmniejsza ochronę (średnie λ 0,68 zamiast 0,78) i rzeczywisty SOH spada do 79,7%. Sprzężenie zwrotne jest tak dokładne jak pomiar. Czujnik prądu wymaga więc kalibracji lepszej niż 1% albo zapasu w trajektorii odniesienia.
+Błąd losowy pomiaru nie zmienia wyniku. Błąd wzmocnienia czujnika prądu przenosi się na pomiar wprost, bo uśrednianie usuwa tylko błędy losowe. Czujnik zawyżający prąd o 2% sprawia, że BMS „widzi” zdrowszą baterię, zmniejsza ochronę (średnie λ 0,68 zamiast 0,78) i rzeczywisty SOH spada do 79,6%. Sprzężenie zwrotne jest tak dokładne jak pomiar. Czujnik prądu wymaga więc kalibracji lepszej niż 1% albo zapasu w trajektorii odniesienia.
 
 ![Pomiar pojemności](../figures/e16_soh_estimation.png)
 
@@ -520,30 +530,71 @@ Model projektu ma kształt modelu źródłowego w całym zakresie (stosunek 0,62
 | Madryt, STD-90 | 83,4% | 78,5% |
 | Madryt, LIFE-ADAPT | 85,6% | 81,9% |
 | Dubaj, STD-90 | 68,8% | 56,9% |
-| Dubaj, LIFE-ADAPT | 80,6% | 74,3% |
-| Dubaj, LIFE-PRO | 81,6% | 76,0% |
+| Dubaj, LIFE-ADAPT | 80,5% | 74,2% |
+| Dubaj, LIFE-PRO | 81,5% | 75,9% |
 
-Przy starzeniu jak w źródle LIFE-ADAPT nadal spełnia cel w Madrycie, gdzie STD-90 już nie. W Dubaju pętla nasyca się na λ = 1 i cel 80% wymagałby dodatkowych środków: niższego SOC postoju, niższego progu chłodzenia postojowego albo większej mocy chłodzenia. Przewaga strategii LIFE nad typowym BMS rośnie z intensywnością starzenia: w Dubaju z 11,7 do 17,4 p.p.
+Przy starzeniu jak w źródle LIFE-ADAPT nadal spełnia cel w Madrycie, gdzie STD-90 już nie. W Dubaju pętla nasyca się na λ = 1 i cel 80% wymagałby dodatkowych środków: niższego SOC postoju, niższego progu chłodzenia postojowego albo większej mocy chłodzenia. Przewaga strategii LIFE nad typowym BMS rośnie z intensywnością starzenia: w Dubaju z 11,7 do 17,3 p.p.
 
 ![Literatura](../figures/e17_aging_literature.png)
+
+### E18. Pakiet z modułów chłodzonych szeregowo
+
+Model opisuje punkt 2.4. Pakiet ma 4 moduły o pojemności rozrzuconej o 1% (rozkład normalny, ziarno 18). Szybkie ładowanie LIFE przy 35°C:
+
+| przepływ cieczy | 5 l/min | 10 l/min | 20 l/min | 40 l/min |
+|---|---:|---:|---:|---:|
+| różnica temperatur rdzeni modułów, stały kierunek | 10,2 K | 5,1 K | 2,6 K | 1,3 K |
+| różnica temperatur, rewersja co 120 s | 3,1 K | 1,5 K | 0,8 K | 0,4 K |
+
+Różnica temperatur maleje odwrotnie proporcjonalnie do przepływu. Kryterium 5 K, często przyjmowane w literaturze BTMS, spełnia przepływ od około 10 l/min. Rewersja co 120 s zmniejsza różnicę ponad 3 razy, bo moduły nie zdążają osiągnąć stanu ustalonego (stała czasowa około 7 min). Krótszy okres daje mniejszą różnicę: 0,2 K przy 30 s i 2,5 K przy 1200 s. Utrata pojemności najbardziej obciążonego modułu w sesji spada ze 139 do 130 ppm.
+
+| SOH pakietu po 10 latach | model skupiony | 4 moduły | 4 moduły, rewersja 120 s |
+|---|---:|---:|---:|
+| Madryt, STD-90 | 83,4% | 83,4% | 83,4% |
+| Madryt, LIFE-ADAPT | 85,6% | 85,5% | 85,6% |
+| Dubaj, STD-90 | 68,8% | 68,7% | 68,8% |
+| Dubaj, LIFE-ADAPT | 80,5% | 80,3% | 80,5% |
+| Dubaj, LIFE-PRO | 81,5% | 81,4% | 81,5% |
+
+Gradient temperatury obniża SOH pakietu o 0,1 do 0,2 p.p. Strata jest mała, bo gradient powstaje tylko przy aktywnym chłodzeniu, a większość starzenia to starzenie kalendarzowe na postoju. Rewersja przepływu usuwa tę stratę. W Dubaju z LIFE-PRO rdzeń najcieplejszego modułu osiąga w pracy 33,8°C zamiast 33,0°C, a z rewersją 33,0°C. Wymaganie 4 jest więc spełnione także dla najcieplejszego modułu. Mocniejsze moduły kończą z SOH wyższym o 2,1 p.p. Pakiet nie wykorzysta tego zapasu bez aktywnego balansowania. Model skupiony jest więc wystarczający dla wniosków projektu przy przepływie 20 l/min.
+
+![Pakiet z modułów](../figures/e18_module_uniformity.png)
+
+### E19. Weryfikacja metody wieloskalowej
+
+Symulacja 10 lat (E05) liczy w każdym miesiącu dwie doby reprezentatywne. E19 liczy ten sam układ dzień po dniu: 3650 dób z temperaturą otoczenia danego dnia, ze stanem przenoszonym z doby na dobę i z dwoma dniami w trasie w miesiącu.
+
+| SOH po 10 latach | doby reprezentatywne | każdy dzień | różnica |
+|---|---:|---:|---:|
+| Opole, STD-90 | 87,33% | 87,31% | −0,02 p.p. |
+| Opole, LIFE-ADAPT | 89,09% | 89,02% | −0,07 p.p. |
+| Madryt, STD-90 | 83,44% | 83,42% | −0,01 p.p. |
+| Madryt, LIFE-ADAPT | 85,57% | 85,49% | −0,09 p.p. |
+| Dubaj, STD-90 | 68,82% | 68,78% | −0,04 p.p. |
+| Dubaj, LIFE-ADAPT | 80,50% | 80,42% | −0,08 p.p. |
+| Dubaj, LIFE-PRO | 81,52% | 81,47% | −0,05 p.p. |
+
+Błąd metody wieloskalowej nie przekracza 0,09 p.p. Energia układu termicznego różni się o mniej niż 1%, a przebieg λ jest praktycznie ten sam. Różnica ma zawsze ten sam znak. Starzenie rośnie wykładniczo z temperaturą, więc średnie starzenie dni o różnej temperaturze jest nieco większe niż starzenie w dniu o temperaturze średniej (nierówność Jensena). Symulacja każdego dnia trwa kilkanaście razy dłużej. Metoda wieloskalowa nie zmienia żadnego wniosku projektu.
+
+![Metoda wieloskalowa](../figures/e19_multiscale_check.png)
 
 ### Testy poprawności (`run_tests`)
 
 | test | wynik | wartość |
 |---|---|---|
-| T1 bilans energii, reszta w kroku poniżej 10⁻⁶ J | OK | 1,68·10⁻⁹ J |
+| T1 bilans energii, reszta w kroku poniżej 10⁻⁶ J | OK | 1,69·10⁻⁹ J |
 | T2 bilans ładunku, całka prądu równa zmianie SOC | OK | 9,88·10⁻¹⁵ |
 | T3 zbieżność względem kroku, różnica Tc,max poniżej 0,05 K | OK | 0,000 K |
 | T4 stabilność przy kroku 600 s, monotoniczne stygnięcie | OK | T_end = 10,000 °C |
 | T5 faza CV, napięcie ogniwa nie przekracza 4,202 V | OK | U_max = 4,2000 V |
-| T6 strategia LIFE, potencjał anody nieujemny od -10 do 25°C | OK | phi_min = 11,0 mV |
+| T6 strategia LIFE, potencjał anody nieujemny od -10 do 25°C | OK | phi_min = 11,2 mV |
 | T7 harmonogram GS, k(17 K) = 1 i k(2 K) = 3 | OK |  |
 | T8 obserwator, błąd estymacji Tc poniżej 0,1 K po 10 min | OK | 0,0841 K |
 | T9 starzenie rośnie z temperaturą, SOC i prądem | OK | utrata pojemności: 35°C 2,14, SOC 90% 1,57, 2C 1,42 raza |
 | T10 kalibracja, starzenie kalendarzowe 9% po 10 latach w 25°C | OK | 0,0900 |
-| T11 powtarzalność, to samo ziarno daje ten sam wynik | OK | SOH(1 rok) = 0,96473 |
+| T11 powtarzalność, to samo ziarno daje ten sam wynik | OK | SOH(1 rok) = 0,96466 |
 | T12 pakiet 96s50p, 175 Ah, 60,48 kWh, 53,76 mOhm | OK |  |
-| T13 złożenie mechanizmów daje strategię LIFE | OK | SOH(1 rok) = 0,96555 |
+| T13 złożenie mechanizmów daje strategię LIFE | OK | SOH(1 rok) = 0,96546 |
 | T14 LIFE-PRO w Dubaju, rdzeń w pracy poniżej 40°C | OK | Tc,max = 33,0 °C |
 | T15 energia chłodzenia postojowego pobrana z baterii | OK | różnica mocy 0,0% |
 | T16 RLS, sprawność chłodzenia po awarii z błędem poniżej 0,05 | OK | estymata 0,380, prawda 0,400 |
@@ -551,6 +602,10 @@ Przy starzeniu jak w źródle LIFE-ADAPT nadal spełnia cel w Madrycie, gdzie ST
 | T18 bez awarii brak alarmu i ten sam czas ładowania | OK | 22,7 min |
 | T19 starzenie kalendarzowe proporcjonalne do Schmalstiega | OK | stosunek 0,623, rozrzut 8,4·10⁻⁵ |
 | T20 pomiar pojemności nieobciążony, błąd prądu 2% daje 2% SOH | OK | 0,9013 i 0,9194 |
+| T21 moduły, odchyłki o średniej zero i rozpiętości 3/4 przyrostu cieczy | OK | 1,875 K |
+| T22 4 moduły bez gradientu równe modelowi skupionemu | OK | różnica SOH 1,3·10⁻¹³ |
+| T23 rewersja przepływu co 120 s zmniejsza różnicę temperatur modułów | OK | 2,50 K i 0,76 K |
+| T24 metoda wieloskalowa, różnica SOH po roku poniżej 0,2 p.p. | OK | 0,059 p.p. |
 
 ---
 
@@ -558,15 +613,15 @@ Przy starzeniu jak w źródle LIFE-ADAPT nadal spełnia cel w Madrycie, gdzie ST
 
 | # | Wymaganie | Wynik | Dowód |
 |---|---|---|---|
-| 1 | SOH ≥ 80% po 10 latach | LIFE-PRO: 89,1% (Opole), 85,6% (Madryt), 81,6% (Dubaj). Typowy BMS nie spełnia w Dubaju (64,4% i 68,8%), a STD-100 także w Madrycie (79,9%) | E05, E13 |
+| 1 | SOH ≥ 80% po 10 latach | LIFE-PRO: 89,1% (Opole), 85,6% (Madryt), 81,5% (Dubaj). Typowy BMS nie spełnia w Dubaju (64,4% i 68,8%), a STD-100 także w Madrycie (79,9%) | E05, E13 |
 | 1a | odporność wymagania 1 | 98% losowych pakietów z LIFE-ADAPT i 76% z STD-90 (Madryt). W analizie wrażliwości LIFE-ADAPT nie spada poniżej 82,5% | E06, E14 |
 | 2 | utrzymanie pojemności | brak litowania w strategiach LIFE we wszystkich klimatach. W Dubaju strata kalendarzowa spada z 22,2 do 10,7 p.p., a czas do 80% SOH rośnie z 4,1 do 11,6 roku | E05, E13 |
-| 3 | sterowanie parametrami ładowania | prąd z limitu potencjału anody, CC-CV do 4,20 V, limit DC od 300 do 165 A, docelowy SOC od 65 do 85%, ładowanie kończone przed wyjazdem, podgrzewanie przed szybkim ładowaniem. Przy 0°C ładowanie od 20 do 80% trwa 21,0 min zamiast 46,7 min | E02, E04, E05 |
+| 3 | sterowanie parametrami ładowania | prąd z limitu potencjału anody, CC-CV do 4,20 V, limit DC od 300 do 165 A, docelowy SOC od 65 do 85%, ładowanie kończone przed wyjazdem, podgrzewanie przed szybkim ładowaniem. Przy 0°C ładowanie od 20 do 80% trwa 21,7 min zamiast 46,7 min | E02, E04, E05 |
 | 4 | nominalne temperatury | szybkie ładowanie LIFE: T_c,max ≤ 32,4°C przy otoczeniu od −10 do 40°C. LIFE-PRO: rdzeń w pracy do 33,0°C przez 10 lat we wszystkich klimatach. Potencjał anody nieujemny (T6). Po awarii chłodzenia układ adaptacyjny utrzymuje rdzeń do 36,2°C | E02, E05, E11, E15 |
 
-Wszystkie cztery wymagania we wszystkich trzech klimatach spełnia tylko **LIFE-PRO**. LIFE-ADAPT ma w Dubaju 80,6% SOH, ale po postoju bez ładowarki rdzeń osiąga 41,5°C w 30 ze 120 miesięcy. Tabelę dla wszystkich strategii generuje `run_all` w `results/PODSUMOWANIE.md` z pliku `e05_lifetime_summary.csv`.
+Wszystkie cztery wymagania we wszystkich trzech klimatach spełnia tylko **LIFE-PRO**. LIFE-ADAPT ma w Dubaju 80,5% SOH, ale po postoju bez ładowarki rdzeń osiąga 41,5°C w 30 ze 120 miesięcy. Tabelę dla wszystkich strategii generuje `run_all` w `results/PODSUMOWANIE.md` z pliku `e05_lifetime_summary.csv`.
 
-Granice wyniku: czujnik prądu zawyżający o 2% obniża SOH LIFE-ADAPT w Dubaju do 79,7% (E16). Przy starzeniu kalendarzowym jak w źródle LIFE-PRO osiąga w Dubaju 76,0% (E17).
+Granice wyniku: czujnik prądu zawyżający o 2% obniża SOH LIFE-ADAPT w Dubaju do 79,6% (E16). Przy starzeniu kalendarzowym jak w źródle LIFE-PRO osiąga w Dubaju 75,9% (E17).
 
 | Metoda sterowania adaptacyjnego i odpornego | Zastosowanie | Wynik |
 |---|---|---|
@@ -577,14 +632,15 @@ Granice wyniku: czujnik prądu zawyżający o 2% obniża SOH LIFE-ADAPT w Dubaju
 | stabilność odporna | wspólna funkcja Lapunowa dla 952 wariantów | gwarantowany zanik 1,41·10⁻⁴ 1/s dla PI i 1,05·10⁻⁴ 1/s dla GS (E10) |
 | sterowanie ślizgowe | chłodzenie po awarii | najwyższa T_c,max 39,5°C w 200 awariach (E15) |
 | analiza niepewności | Monte Carlo i wrażliwość | E06, E14, E16, E17 |
+| weryfikacja modelu | pakiet z modułów, symulacja każdego dnia | błąd modelu skupionego do 0,2 p.p. (E18), metody wieloskalowej do 0,09 p.p. (E19) |
 
 ## 9. Ograniczenia
 
 - Współczynniki starzenia pochodzą z literatury, a nie z badań tego ogniwa. Wartości bezwzględne SOH wymagają kalibracji. Porównanie strategii jest wiarygodniejsze niż pojedyncze liczby.
-- Pakiet modelujemy jako jedno „średnie” ogniwo, bez rozrzutu parametrów i gradientów temperatury między modułami.
+- Pakiet modelujemy jako jedno „średnie” ogniwo. Gradient temperatury wzdłuż obiegu cieczy i rozrzut pojemności modułów bada E18. Model pomija gradient wewnątrz modułu i rozrzut rezystancji ogniw.
 - Litowanie opisuje model progowy (potencjał anody z ECM), a nie elektrochemiczny model P2D.
-- W jeździe i przy ładowaniu energia układu termicznego jest liczona osobno i nie obciąża SOC. Wyjątkiem jest chłodzenie postojowe w LIFE-PRO, zasilane z baterii.
-- Klimat to sinusoida: bez pogody, nasłonecznienia i parkowania w garażu. Każdy miesiąc reprezentują dwa typowe dni: roboczy i w trasie.
+- Przy ładowaniu energię układu termicznego pokrywa ładowarka i nie obciąża ona SOC. W jeździe i przy chłodzeniu postojowym LIFE-PRO pobiera ją bateria.
+- Klimat to sinusoida: bez pogody, nasłonecznienia i parkowania w garażu. Każdy miesiąc reprezentują dwa typowe dni: roboczy i w trasie. Symulacja każdego dnia zmienia wynik o mniej niż 0,1 p.p. (E19).
 - Pętla SOH w E05 do E15 dostaje pomiar pojemności jako wartość prawdziwą z szumem 0,5 p.p. Pomiar z ładunku i OCV, wraz z błędem czujnika prądu, bada E16. Model pomiaru pomija histerezę OCV i niepełną relaksację napięcia po postoju.
 - Poziom starzenia kalendarzowego wynosi 0,62 wartości modelu Schmalstiega i in. (2014). Przy starzeniu jak w źródle cel 80% w Dubaju nie jest osiągalny żadną z badanych strategii (E17).
 
@@ -595,7 +651,7 @@ Granice wyniku: czujnik prądu zawyżający o 2% obniża SOH LIFE-ADAPT w Dubaju
 ```
 Projekt/
 ├── start_here.m              menu
-├── run_all.m                 testy, E01–E17, results/PODSUMOWANIE.md
+├── run_all.m                 testy, E01–E19, results/PODSUMOWANIE.md
 ├── URUCHOM.bat               otwiera MATLAB i przewodnik
 ├── przewodnik.m              cały projekt krok po kroku
 ├── panel.m                   interaktywny panel
@@ -603,6 +659,7 @@ Projekt/
 ├── config/   bms_params.m, bms_derive.m      parametry ([W]/[L]/[Z])
 ├── model/    pack_step.m                     ECM 1RC + termika (niejawny Euler)
 │             ocv_nmc.m, anode_ocp.m, cell_resistance.m
+│             anode_plating.m, module_offsets.m  litowanie, temperatury modułów
 │             aging_stress.m, aging_update.m, aging_init.m
 ├── control/  gs_gains.m, thermal_controller.m, core_observer.m
 │             smc_controller.m, cooling_diagnosis.m, current_governor.m
@@ -613,7 +670,7 @@ Projekt/
 ├── sim/      bms_step.m                      krok układu zamkniętego
 │             simulate_session.m, simulate_day.m, simulate_lifetime.m, simulate_fault.m
 │             climate_profile.m, ambient_temp.m, init_state.m
-├── experiments/ exp01 … exp08, exp10 … exp17, make_overview.m, make_diagrams.m, perturb_params.m
+├── experiments/ exp01 … exp08, exp10 … exp19, make_overview.m, make_diagrams.m, perturb_params.m
 ├── lab/      lab1 do lab5, ćwiczenia laboratoryjne (opis: LABORATORIUM.md)
 ├── simulink/ build_btms_simulink.m, run_simulink_validation.m, btms_life_simulink.slx
 ├── tests/    run_tests.m
@@ -641,3 +698,4 @@ Projekt/
 12. Keil P., Schuster S. F., Wilhelm J., Travi J., Hauser A., Karl R. C., Jossen A., *Calendar aging of lithium-ion batteries. I. Impact of the graphite anode on capacity fade*, J. Electrochem. Soc. 163(9) (2016) A1872–A1880.
 13. Su B., Ke X., Yuan C., *Electrochemical modeling of calendar capacity loss of nickel-manganese-cobalt (NMC)-graphite lithium ion batteries*, arXiv:2103.02166 (2021).
 14. Geotab, *How long do electric car batteries last? What analyzing 10,000 EVs tells us*, geotab.com/blog/ev-battery-study, 2024, oraz *Updated analysis finds average battery degradation of 2.3% per year*, komunikat prasowy, styczeń 2026.
+15. Mahamud R., Park C., *Reciprocating air flow for Li-ion battery thermal management to improve temperature uniformity*, J. Power Sources 196(13) (2011) 5685–5696.
