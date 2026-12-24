@@ -59,6 +59,17 @@ P.P_standby = 100;      % [Z] pobór BMS i pompy w czuwaniu na postoju [W]
 P.T_off_max = 32;       % [Z] próg chłodzenia postojowego z baterii (LIFE_PRO) [°C]
 P.soc_off_min = 0.30;   % [Z] najmniejszy SOC, przy którym bateria zasila chłodzenie na postoju
 
+%% Pakiet z modułów chłodzonych szeregowo (E18)
+% Model skupiony (n_mod = 1) opisuje średnią pakietu. Dla n_mod > 1 starzenie
+% liczone jest osobno dla każdego modułu, a pojemność pakietu wyznacza
+% najsłabszy moduł, bo moduły są połączone szeregowo. Odchyłki temperatury
+% modułów od średniej dążą do stanu ustalonego ze stałą czasową
+% C_total/(Gcool |u| + Gamb), około 7 min przy pełnym przepływie.
+P.n_mod      = 1;       % [Z] liczba modułów wzdłuż obiegu cieczy [-]
+P.G_fluid    = 1200;    % [Z] strumień cieczy razy ciepło właściwe, około 20 l/min glikolu 50% [W/K]
+P.mod_cap    = 1;       % [Z] pojemności modułów względem najsłabszego (rozrzut produkcyjny) [-]
+P.flow_rev_s = 0;       % [Z] okres zmiany kierunku przepływu cieczy, 0 bez zmian [s]
+
 %% Regulator temperatury PI i gain scheduling (z wykładu)
 P.Kp      = 0.0725;     % [W] wzmocnienie proporcjonalne dla rho0 = 17 K [1/K]
 P.Ki      = 47.5e-6;    % [W] wzmocnienie całkujące [1/(K s)]

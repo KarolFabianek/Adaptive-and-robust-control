@@ -21,7 +21,8 @@ function [st, D, log] = simulate_day(P, Pc, cfg, st, C, doy, trip, dT_amb, want_
 %   D zawiera podsumowanie doby: stres starzenia S, energię układu
 %   termicznego, energię ładowania, średnią i maksymalną temperaturę rdzenia
 %   (Tc_max także na postoju w słońcu, Tc_max_active tylko w jeździe i przy
-%   ładowaniu), średni SOC i czas szybkiego ładowania.
+%   ładowaniu), najwyższą temperaturę rdzenia najcieplejszego modułu w jeździe
+%   i przy ładowaniu, średni SOC i czas szybkiego ładowania.
 
 if nargin < 8, dT_amb = 0; end
 if nargin < 9, want_log = false; end
@@ -30,7 +31,7 @@ E_day = P.km_per_day*P.kWh_per_100km/100*1000*H;   % [J]
 P_commute = E_day/(1*H);                           % 2 x 30 min jazdy
 
 S = [0 0 0]; E_TM = 0; E_ch = 0; Tsum = 0; SOCsum = 0; tsum = 0; Tmax = -Inf; Tmax_act = -Inf;
-t_dc = 0; Lg = [];
+Tmod_act = -Inf; t_dc = 0; Lg = [];
 
 if ~trip
     segs = { [0 7]*H,     3, 0, 'home'
@@ -65,6 +66,7 @@ D.Tc_mean = Tsum/tsum;
 D.soc_mean = SOCsum/tsum;
 D.Tc_max = Tmax;
 D.Tc_max_active = Tmax_act;
+D.Tc_max_module = Tmod_act;
 D.t_dc_min = t_dc;
 log = Lg;
 
@@ -132,6 +134,7 @@ log = Lg;
         Tmax = max(Tmax, rec(3));
         if seg.mode <= 2 || rec(1) > 0          % jazda, ładowanie DC lub AC
             Tmax_act = max(Tmax_act, rec(3));
+            Tmod_act = max(Tmod_act, rec(14));
         end
         if want_log
             Lg(end+1, :) = [tt, Ta, seg.mode, rec];

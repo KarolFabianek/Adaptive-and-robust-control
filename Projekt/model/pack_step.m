@@ -47,12 +47,7 @@ soc_next = soc + I_cell*dt/(3600*Q_cell);
 soc_next = min(max(soc_next, 0), 1);
 
 %% Potencjał anody i litowanie (tylko przy ładowaniu)
-phi_an = anode_ocp(P, soc) - max(I_cell, 0)*R_an;
-if I_cell > 0 && phi_an < 0
-    f_pl = min(P.f_pl_max, P.k_pl*(-phi_an));
-else
-    f_pl = 0;
-end
+[phi_an, f_pl] = anode_plating(P, soc, I_cell, R_an);
 
 %% Układ chłodzenia i grzania
 % Chłodzenie (u > 0): Q = min(Qmax u, Gcool u (Ts - Tchill)), jak na wykładzie

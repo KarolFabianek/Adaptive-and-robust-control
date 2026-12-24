@@ -140,10 +140,38 @@ m2 = mean(arrayfun(@(k) capacity_estimator(P, 0.9, rs, sn), 1:400));
 res(end+1,:) = {'T20 pomiar pojemności nieobciążony, błąd prądu 2% daje 2% SOH', abs(m0 - 0.9) < 0.002 && abs(m2/m0 - 1.02) < 0.002, ...
     sprintf('%.4f i %.4f', m0, m2)};
 
+%% T21: rozkład temperatur modułów, średnia zero i rozpiętość równa przyrostowi temperatury cieczy
+P4 = P; P4.n_mod = 4;
+d = module_offsets(P4, 3000, 1);
+okd = abs(mean(d)) < 1e-12 && abs((d(end) - d(1)) - 0.75*3000/P4.G_fluid) < 1e-12 && isequal(module_offsets(P4, 3000, -1), -d);
+res(end+1,:) = {'T21 moduły, odchyłki o średniej zero i rozpiętości 3/4 przyrostu cieczy', okd, sprintf('%.3f K', d(end) - d(1))};
+
+%% T22: pakiet z modułów bez gradientu i rozrzutu daje wynik modelu skupionego
+P4.G_fluid = 1e12;
+[~, i1] = simulate_lifetime(P4, 'LIFE_ADAPT', 'madryt', struct('years', 1));
+[~, i2] = simulate_lifetime(P, 'LIFE_ADAPT', 'madryt', struct('years', 1));
+e = abs(i1.SOH_10y - i2.SOH_10y);
+res(end+1,:) = {'T22 4 moduły bez gradientu równe modelowi skupionemu', e < 1e-9, sprintf('różnica SOH %.1e', e)};
+
+%% T23: zmiana kierunku przepływu zmniejsza różnicę temperatur modułów
+P4 = P; P4.n_mod = 4;
+o = struct('Ta', 35, 'soc_plug', 0.2, 'drive_s', 0);
+[~, l0] = simulate_session(P4, strategy_config(P, 'LIFE'), o);
+P4.flow_rev_s = 120;
+[~, l1] = simulate_session(P4, strategy_config(P, 'LIFE'), o);
+d0 = max(l0.Tc_hot - l0.Tc_cold); d1 = max(l1.Tc_hot - l1.Tc_cold);
+res(end+1,:) = {'T23 rewersja przepływu co 120 s zmniejsza różnicę temperatur modułów', d1 < 0.5*d0, sprintf('%.2f K i %.2f K', d0, d1)};
+
+%% T24: doby reprezentatywne zgodne z symulacją każdego dnia (1 rok, Dubaj)
+[~, i1] = simulate_lifetime(P, 'LIFE_PRO', 'dubaj', struct('years', 1));
+[~, i2] = simulate_lifetime(P, 'LIFE_PRO', 'dubaj', struct('years', 1, 'daily', true));
+e = 100*abs(i1.SOH_10y - i2.SOH_10y);
+res(end+1,:) = {'T24 metoda wieloskalowa, różnica SOH po roku poniżej 0,2 p.p.', e < 0.2, sprintf('%.3f p.p.', e)};
+
 ok = all(cell2mat(res(:,2)));
 for k = 1:size(res, 1)
     if res{k,2}, tag = '[OK]  '; else, tag = '[BŁĄD]'; end
-    fprintf('  %s %-62s %s\n', tag, res{k,1}, res{k,3});
+    fprintf('  %s %-74s %s\n', tag, res{k,1}, res{k,3});
 end
 fprintf('  Wynik: %d/%d testów zaliczonych\n', nnz(cell2mat(res(:,2))), size(res, 1));
 T = cell2table(res, 'VariableNames', {'test','passed','value'});

@@ -8,13 +8,16 @@ function [st, rec, S] = bms_step(P, Pc, cfg, st, seg, Ta, dt)
 %     st    stan: x = [Tc; Ts; SOC; V1], z (integrator), Tc_hat (obserwator),
 %           guard_on (histereza chłodzenia na postoju), SOH (rzeczywiste),
 %           SOH_hat (estymata używana przez regulator), charging (trwa
-%           ładowanie AC)
+%           ładowanie AC), P_aux (moc układu termicznego z poprzedniego
+%           kroku, w jeździe pobierana z baterii)
 %     seg   tryb pracy: seg.mode = 1 jazda, 2 ładowanie DC, 3 postój
 %           z ładowarką, 4 postój bez ładowarki. Pola P_drive [W],
 %           soc_target, charge_en (zgoda na ładowanie AC) i precond
 %           (podgrzewanie przed szybkim ładowaniem).
-%   rec = [I, u, Tc, Ts, SOC, V_cell, Q_gen, Q_act, P_aux, phi_an, f_pl, Tc_hat, bal]
-%   S   = [dt_eq, dFEC_eq, dQ_pl], przyrosty stresu starzenia
+%   rec = [I, u, Tc, Ts, SOC, V_cell, Q_gen, Q_act, P_aux, phi_an, f_pl, Tc_hat, bal,
+%          Tc najcieplejszego modułu, Tc najzimniejszego modułu]
+%   S   = [dt_eq, dFEC_eq, dQ_pl], przyrosty stresu starzenia, jeden wiersz
+%         na moduł (P.n_mod wierszy)
 
 x = st.x;
 soc = x(3);
@@ -25,7 +28,7 @@ run_thermal = false;
 
 switch seg.mode
     case 1  % jazda
-        I = -seg.P_drive/(P.ns*ocv_nmc(Pc, soc));
+        I = -(seg.P_drive + st.P_aux)/(P.ns*ocv_nmc(Pc, soc));
         if cfg.cool_mode >= 2
             run_thermal = true;
             Tref = cfg.Tref_drive;
@@ -88,9 +91,31 @@ end
 
 [x_next, y] = pack_step(P, x, I, u, Ta, dt, st.SOH);
 st.Tc_hat = core_observer(Pc, st.Tc_hat, x_next(2), Qgen_hat, dt);
-S = aging_stress(P, 0.5*(x(1) + x_next(1)), soc, y(6), y(7), dt);
+Tm = 0.5*(x(1) + x_next(1));
+if P.n_mod > 1
+    dir = 1;
+    if P.flow_rev_s > 0
+        st.t_flow = st.t_flow + dt*(y(3) ~= 0);
+        dir = 1 - 2*mod(floor(st.t_flow/P.flow_rev_s), 2);
+    end
+    % Odchyłki modułów dążą do stanu ustalonego ze stałą czasową modułu
+    d_ss = module_offsets(P, y(3), dir);
+    tau = P.C_total/(P.Gcool*abs(u) + P.Gamb);
+    st.dmod = d_ss + (st.dmod - d_ss)*exp(-dt/tau);
+    d = st.dmod;
+    S = zeros(P.n_mod, 3);
+    for k = 1:P.n_mod
+        [~, ~, R_an] = cell_resistance(P, x(1) + d(k), soc, st.SOH);
+        [~, f_pl] = anode_plating(P, soc, y(6), R_an);
+        S(k, :) = aging_stress(P, Tm + d(k), soc, y(6), f_pl, dt);
+    end
+else
+    d = 0;
+    S = aging_stress(P, Tm, soc, y(6), y(7), dt);
+end
 st.x = x_next;
+st.P_aux = y(4) + P_extra;
 
 rec = [I, u, x_next(1), x_next(2), x_next(3), y(1), y(2), y(3), y(4) + P_extra, ...
-       y(5), y(7), st.Tc_hat, y(8)];
+       y(5), y(7), st.Tc_hat, y(8), x_next(1) + max(d), x_next(1) + min(d)];
 end

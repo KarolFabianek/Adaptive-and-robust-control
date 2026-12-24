@@ -40,7 +40,7 @@ st = init_state(opts.T0, soc0, A.SOH);
 
 n_drive = round(opts.drive_s/dt);
 n_max   = n_drive + round(opts.t_max/dt);
-L = nan(n_max, 13);
+L = nan(n_max, 15);
 Sdrive = [0 0 0];
 Scharge = [0 0 0];
 lim_log = nan(n_max, 6);
@@ -74,8 +74,14 @@ t = ((1:k)' - k_plug)*dt;
 
 ch = (k_plug+1):k;
 Stot = Sdrive + Scharge;
-A1 = aging_update(P, opts.A_ref, Stot);
+% Przy kilku modułach wynik dotyczy modułu o największej utracie pojemności
 A0 = aging_update(P, opts.A_ref, [0 0 0]);
+dQ = zeros(size(Stot, 1), 1);
+for kk = 1:size(Stot, 1)
+    A1 = aging_update(P, opts.A_ref, Stot(kk, :));
+    dQ(kk) = A0.SOH - A1.SOH;
+end
+[dQ, kw] = max(dQ);
 
 res.strategy   = cfg.name;
 res.Ta         = opts.Ta;
@@ -92,15 +98,17 @@ res.E_TM_kWh   = sum(L(:,9))*dt/3.6e6;
 res.E_TM_precond_kWh = sum(L(1:k_plug,9))*dt/3.6e6;
 res.E_in_kWh   = sum(L(ch,1).*L(ch,6))*P.ns*dt/3.6e6;
 res.phi_min_mV = 1000*min(L(ch,10));
-res.Q_pl_ppm   = 1e6*Stot(3);
-res.t_eq_days  = Stot(1);
-res.FEC_eq     = Stot(2);
-res.dQ_ppm     = 1e6*(A0.SOH - A1.SOH);
+res.Q_pl_ppm   = 1e6*Stot(kw, 3);
+res.t_eq_days  = Stot(kw, 1);
+res.FEC_eq     = Stot(kw, 2);
+res.dQ_ppm     = 1e6*dQ;
 res.S          = Stot;
+res.Tc_max_module = max(L(ch,14));
 
 log.t = t; log.k_plug = k_plug;
 log.I = L(:,1); log.u = L(:,2); log.Tc = L(:,3); log.Ts = L(:,4);
 log.soc = L(:,5); log.V = L(:,6); log.Qgen = L(:,7); log.Qact = L(:,8);
 log.Paux = L(:,9); log.phi = L(:,10); log.fpl = L(:,11); log.Tc_hat = L(:,12);
 log.bal = L(:,13); log.lim = lim_log;
+log.Tc_hot = L(:,14); log.Tc_cold = L(:,15);
 end

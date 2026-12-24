@@ -1,5 +1,5 @@
 function run_all(opts)
-%RUN_ALL  Uruchamia cały projekt: testy, eksperymenty E01 do E17 i podsumowanie.
+%RUN_ALL  Uruchamia cały projekt: testy, eksperymenty E01 do E19 i podsumowanie.
 %
 if nargin < 1, opts = struct(); end
 if ~isfield(opts, 'quick'), opts.quick = 0; end
@@ -50,6 +50,8 @@ t = tic; exp14_sensitivity();         czas('E14', t);
 t = tic; exp15_fault_tolerance();     czas('E15', t);
 t = tic; exp16_soh_estimation();      czas('E16', t);
 t = tic; exp17_aging_literature();    czas('E17', t);
+t = tic; exp18_module_uniformity();   czas('E18', t);
+t = tic; exp19_multiscale_check();    czas('E19', t);
 make_overview();
 write_summary(root, ok);
 fprintf('\nGotowe w %.1f min. Podsumowanie: results/PODSUMOWANIE.md\n', toc(t_all)/60);
@@ -134,6 +136,23 @@ W = read_result('e17_pessimistic_aging');
 fprintf(fid, '\n## E17. Starzenie kalendarzowe jak w źródle (k_cal/0,62): SOH po 10 latach\n\n| klimat | strategia | model projektu | wariant pesymistyczny |\n|---|---|---:|---:|\n');
 for k = 1:height(W)
     fprintf(fid, '| %s | %s | %.1f%% | %.1f%% |\n', W.climate{k}, strrep(W.strategy{k}, '_', '-'), W.SOH_10y_pct(k), W.SOH_10y_pessimistic_pct(k));
+end
+U = read_result('e18_session_uniformity');
+k0 = U.flow_l_min == 20 & U.reversal_period_s == 0; k1 = U.flow_l_min == 20 & U.reversal_period_s == 120;
+fprintf(fid, ['\n## E18. Pakiet z 4 modułów chłodzonych szeregowo\n\nSzybkie ładowanie przy 35°C, 20 l/min: ' ...
+    'różnica temperatur modułów %.1f K, z rewersją przepływu co 120 s %.1f K.\n\n' ...
+    '| klimat | strategia | model skupiony | 4 moduły | 4 moduły, rewersja | rdzeń najcieplejszego modułu |\n|---|---|---:|---:|---:|---:|\n'], ...
+    U.dT_modules_max_K(k0), U.dT_modules_max_K(k1));
+M = read_result('e18_lifetime_modules');
+for k = 1:3:height(M)
+    fprintf(fid, '| %s | %s | %.1f%% | %.1f%% | %.1f%% | %.1f°C |\n', M.climate{k}, strrep(M.strategy{k}, '_', '-'), ...
+        M.SOH_pack_10y_pct(k), M.SOH_pack_10y_pct(k+1), M.SOH_pack_10y_pct(k+2), M.Tc_max_hot_module_C(k+1));
+end
+V = read_result('e19_multiscale_check');
+fprintf(fid, '\n## E19. Doby reprezentatywne i symulacja każdego dnia: SOH po 10 latach\n\n| klimat | strategia | doby reprezentatywne | każdy dzień | różnica |\n|---|---|---:|---:|---:|\n');
+for k = 1:height(V)
+    fprintf(fid, '| %s | %s | %.2f%% | %.2f%% | %+.2f p.p. |\n', V.climate{k}, strrep(V.strategy{k}, '_', '-'), ...
+        V.SOH_10y_representative_pct(k), V.SOH_10y_daily_pct(k), V.difference_pp(k));
 end
 clear cleaner
 decimal_commas(fullfile(root, 'results', 'PODSUMOWANIE.md'));

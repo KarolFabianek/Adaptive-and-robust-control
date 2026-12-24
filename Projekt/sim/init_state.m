@@ -5,6 +5,9 @@ st.x = [T0; T0; soc0; 0];
 st.z = 0;
 st.Tc_hat = T0;
 st.guard_on = false;
+st.P_aux = 0;
+st.t_flow = 0;
+st.dmod = 0;
 st.SOH = SOH;
 st.SOH_hat = SOH;
 end

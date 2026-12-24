@@ -1,7 +1,7 @@
 function przewodnik(start, tryb)
 %PRZEWODNIK  Cały projekt krok po kroku: wyjaśnienie, obliczenia na żywo, wykres i wniosek.
 %
-%   przewodnik              10 rozdziałów, Enter przechodzi dalej, q kończy
+%   przewodnik              11 rozdziałów, Enter przechodzi dalej, q kończy
 %   przewodnik(7)           start od rozdziału 7
 %   przewodnik(1, 'auto')   bez zatrzymywania
 if nargin < 1, start = 1; end
@@ -9,7 +9,7 @@ if nargin < 2, tryb = ''; end
 root = bms_setup();
 P = bms_params();
 S = plot_style();
-rozdz = {@rozdzial_obiekt, @rozdzial_anoda, @rozdzial_starzenie, @rozdzial_gain_scheduling, @rozdzial_ladowanie, @rozdzial_rls, @rozdzial_stabilnosc, @rozdzial_awaria, @rozdzial_10_lat, @rozdzial_odpornosc};
+rozdz = {@rozdzial_obiekt, @rozdzial_anoda, @rozdzial_starzenie, @rozdzial_gain_scheduling, @rozdzial_ladowanie, @rozdzial_rls, @rozdzial_stabilnosc, @rozdzial_awaria, @rozdzial_10_lat, @rozdzial_odpornosc, @rozdzial_moduly};
 for k = start:numel(rozdz)
     fprintf('\n%s\n', repmat('=', 1, 88));
     rozdz{k}(P, S, k, root);
@@ -227,9 +227,33 @@ wypisz_wniosek(sprintf('Wymaganie 80%% spełnia %.0f%% pakietów z typowym BMS i
     T.P_meet_80_pct(T.strategy == "STD_90"), T.P_meet_80_pct(T.strategy == "LIFE_ADAPT")));
 end
 
+%% 11
+function rozdzial_moduly(P, S, k, ~)
+wypisz_opis(k, 'Pakiet z czterech modułów: gradient temperatury w obiegu cieczy', { ...
+    'Ciecz płynie kolejno przez 4 moduły i nagrzewa się, więc moduł przy wylocie jest najcieplejszy.'
+    'Starzenie liczymy dla każdego modułu osobno, a pojemność pakietu wyznacza najsłabszy moduł.'
+    'Zmiana kierunku przepływu co 120 s zamienia rolami moduły przy wlocie i wylocie.'});
+P.n_mod = 4;
+o = struct('Ta', 35, 'soc_plug', 0.2, 'drive_s', 0);
+nowe_okno(k, 'Pakiet z modułów');
+nm = {'stały kierunek przepływu', 'rewersja co 120 s'}; cl = {S.red, S.green}; dT = zeros(1, 2);
+a1 = nexttile; hold on; a2 = nexttile; hold on
+for j = 1:2
+    P.flow_rev_s = 120*(j - 1);
+    [~, L] = simulate_session(P, strategy_config(P, 'LIFE'), o);
+    dT(j) = max(L.Tc_hot - L.Tc_cold);
+    plot(a1, L.t/60, L.Tc_hot, 'Color', cl{j}, 'DisplayName', [nm{j} ', moduł najcieplejszy']);
+    plot(a1, L.t/60, L.Tc_cold, '--', 'Color', cl{j}, 'DisplayName', [nm{j} ', moduł najzimniejszy']);
+    plot(a2, L.t/60, L.Tc_hot - L.Tc_cold, 'Color', cl{j}, 'DisplayName', nm{j});
+end
+xlabel(a1, 'Czas [min]'); ylabel(a1, 'T_c [°C]'); title(a1, 'Szybkie ładowanie przy 35°C, 20 l/min'); legend(a1, 'Location', 'southoutside', 'NumColumns', 2);
+xlabel(a2, 'Czas [min]'); ylabel(a2, 'Różnica temperatur modułów [K]'); title(a2, 'Równomierność temperatury'); legend(a2, 'Location', 'southoutside', 'NumColumns', 2);
+wypisz_wniosek(sprintf('Różnica temperatur modułów wynosi %.1f K, a z rewersją przepływu %.1f K. Wyniki 10 lat: exp18_module_uniformity.', dT(1), dT(2)));
+end
+
 %% Funkcje pomocnicze
 function wypisz_opis(k, tytul, linie)
-fprintf('  %d/10  %s\n\n', k, tytul);
+fprintf('  %d/11  %s\n\n', k, tytul);
 fprintf('  %s\n', linie{:});
 fprintf('\n');
 end

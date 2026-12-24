@@ -23,7 +23,7 @@ end
 yline(80, 'r--', 'wymaganie 80%', 'HandleVisibility', 'off');
 xlabel('Czas eksploatacji [lata]'); ylabel('SOH [%]'); legend('Location', 'southwest');
 title(['Stan zdrowia baterii przez 10 lat, klimat: ' klimat]);
-% Wynik dla Dubaju: STD-100 około 69%, STD-90 około 73%, LIFE około 78%, LIFE-ADAPT około 81%, LIFE-PRO około 81%.
+% Wynik dla Dubaju: STD-100 64,4%, STD-90 68,8%, LIFE 76,4%, LIFE-ADAPT 80,5%, LIFE-PRO 81,5%.
 
 %% 3. Działanie pętli adaptacyjnej
 figure; tiledlayout(3, 1);
@@ -43,3 +43,8 @@ grid on; ylabel('SOH [%]'); xlabel('Czas eksploatacji [lata]'); legend('SOH', 't
 %     sn = P.sensor; sn.bias_I = 0.02;
 %     simulate_lifetime(P, 'LIFE_ADAPT', 'dubaj', struct('sensor', sn))
 %     Dlaczego pętla przestaje spełniać wymaganie, choć według BMS je spełnia?
+% Z6. Podziel pakiet na 4 moduły chłodzone szeregowo: P.n_mod = 4.
+%     Porównaj info.SOH_modules i info.Tc_max_module z modelem skupionym.
+%     Który moduł starzeje się najszybciej i dlaczego?
+% Z7. Ustaw dodatkowo P.flow_rev_s = 120 (zmiana kierunku przepływu cieczy).
+%     Jak zmienia się rozrzut SOH modułów? Porównaj z P.G_fluid = 600.
