@@ -4,7 +4,7 @@ function [T, info] = simulate_lifetime(P, strategy, climate, opts, Pc)
 %   [T, info] = simulate_lifetime(P, strategy, climate)
 %   [T, info] = simulate_lifetime(P, strategy, climate, opts, Pc)
 %     strategy     'STD_100', 'STD_90', 'LIFE', 'LIFE_ADAPT' albo 'LIFE_PRO'
-%     climate      'opole', 'madryt' albo 'dubaj'
+%     climate      'opole', 'madryt', 'dubaj' albo struktura z climate_profile
 %     opts.seed    ziarno szumu pomiaru SOH (domyślnie 1)
 %     opts.dT_amb  przesunięcie temperatury klimatu [K] (domyślnie 0)
 %     opts.years   horyzont [lata] (domyślnie P.years)
@@ -33,7 +33,7 @@ if ~isfield(opts, 'years'), opts.years = P.years; end
 if ~isfield(opts, 'sensor'), opts.sensor = []; end
 if ~isfield(opts, 'daily'), opts.daily = false; end
 
-C = climate_profile(climate);
+if isstruct(climate), C = climate; else, C = climate_profile(climate); end
 if ~isfield(opts, 'mod'), opts.mod = @(c) c; end
 cfg = opts.mod(strategy_config(Pc, strategy));
 rs = RandStream('mt19937ar', 'Seed', opts.seed);
@@ -95,7 +95,7 @@ for m = 1:n_m
 
     M(m,:) = [t_y, SOH, sup.soh_hat, A(kw).Q_cal, A(kw).Q_cyc, A(kw).Q_pl, cfg.lambda, cfg.soc_ac, cfg.I_cap, ...
               cfg.T_park_max, G.E_TM_kWh, G.Tc_mean, G.Tc_max, G.Tc_max_active, G.soc_mean, G.t_dc_min, ...
-              C.T_mean - C.A_year*cos(2*pi*(doy - 15)/365) + opts.dT_amb, G.Tc_max_module];
+              climate_mean(C, doy) + opts.dT_amb, G.Tc_max_module];
 end
 
 T = array2table(M, 'VariableNames', cols);

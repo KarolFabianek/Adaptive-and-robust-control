@@ -22,20 +22,13 @@ wc = zeros(n, 2); pm = wc; pole = wc; peak = wc; trec = wc;
 Lmag = struct();
 for i = 1:n
     rho = rhos(i);
-    [A, B, Cm, Bd] = lin_thermal(P, rho, u0);
     for g = 0:1
-        [Kp, Ki] = gs_gains(P, P.T_chill + rho, g);
-        L = zeros(size(w));
-        for k = 1:numel(w)
-            G = -Cm*((1i*w(k)*eye(2) - A)\B);   % wzmocnienie od u do -Tc
-            L(k) = (Kp + Ki/(1i*w(k)))*G;
-        end
-        [wc(i,g+1), pm(i,g+1)] = crossover(w, L);
-        Acl = [A + B*[Kp 0], B; [Ki 0], 0];
-        pole(i,g+1) = max(real(eig(Acl)));
-        [peak(i,g+1), trec(i,g+1)] = dist_step(Acl, [Bd; 0], 1000);
+        R = thermal_loop(P, rho, g, w, u0, 1000);
+        wc(i,g+1) = R.wc; pm(i,g+1) = R.pm;
+        pole(i,g+1) = max(real(eig(R.Acl)));
+        peak(i,g+1) = R.peak; trec(i,g+1) = R.t_rec;
         if any(abs(rho - [5 10 17]) < 1e-9)
-            Lmag.(sprintf('r%d_g%d', rho, g)) = L;
+            Lmag.(sprintf('r%d_g%d', rho, g)) = R.L;
         end
     end
 end
@@ -82,11 +75,9 @@ fig = figure('Position', [80 80 1200 450]);
 tiledlayout(1, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
 nexttile; hold on
 for k = 1:3
-    [A, B, ~, Bd] = lin_thermal(P, rr(k), u0);
     for g = 0:1
-        [Kp, Ki] = gs_gains(P, P.T_chill + rr(k), g);
-        Acl = [A + B*[Kp 0], B; [Ki 0], 0];
-        [~, ~, t, y] = dist_step(Acl, [Bd; 0], 1000);
+        R = thermal_loop(P, rr(k), g, w, u0, 1000);
+        t = R.t; y = R.y;
         if g, ls = '-'; nm = 'GS'; else, ls = '--'; nm = 'PI'; end
         plot(t/60, y, ls, 'Color', cl{k}, 'DisplayName', sprintf('%s, \\rho = %d K', nm, rr(k)));
     end
@@ -149,39 +140,4 @@ legend(lab, 'Location', 'southeast');
 title('Sygnał chłodzenia PI i GS, otoczenie 25°C');
 save_fig(fig, 'e03_lecture_u_25C');
 out.lin = T; out.nonlin = N;
-end
-
-function [A, B, Cm, Bd] = lin_thermal(P, rho, u0)
-% Model zlinearyzowany: stan [Tc; Ts], wejście u, zakłócenie Qgen
-A = [-P.Gcs/P.Cc, P.Gcs/P.Cc;
-      P.Gcs/P.Cs, -(P.Gcs + P.Gamb + P.Gcool*u0)/P.Cs];
-B = [0; -P.Gcool*rho/P.Cs];
-Cm = [1 0];
-Bd = [1/P.Cc; 0];
-end
-
-function [wc, pm] = crossover(w, L)
-% Pulsacja, przy której |L| = 1, i zapas fazy (interpolacja logarytmiczna)
-m = abs(L);
-k = find(m(1:end-1) >= 1 & m(2:end) < 1, 1);
-if isempty(k), wc = NaN; pm = NaN; return, end
-f = log(m(k))/(log(m(k)) - log(m(k+1)));
-wc = exp(log(w(k)) + f*(log(w(k+1)) - log(w(k))));
-Lc = L(k) + f*(L(k+1) - L(k));
-pm = 180 + angle(Lc)*180/pi;
-end
-
-function [peak, t_rec, t, y] = dist_step(Acl, Bd, Q)
-% Odpowiedź skokowa na zakłócenie Q [W], dyskretyzacja dokładna (expm)
-dt = 5; t = (0:dt:4*3600)'; n = numel(t);
-Ad = expm(Acl*dt);
-Bdd = Acl\((Ad - eye(size(Ad)))*Bd);
-x = zeros(size(Acl, 1), 1); y = zeros(n, 1);
-for k = 2:n
-    x = Ad*x + Bdd*Q;
-    y(k) = x(1);
-end
-[peak, kp] = max(y);
-kr = find(y(kp:end) <= 0.1*peak, 1);
-if isempty(kr), t_rec = NaN; else, t_rec = t(kp + kr - 1); end
 end

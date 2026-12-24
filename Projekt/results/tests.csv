@@ -23,3 +23,5 @@ test,passed,value
 "T22 4 moduły bez gradientu równe modelowi skupionemu",1,"różnica SOH 1.3e-13"
 "T23 rewersja przepływu co 120 s zmniejsza różnicę temperatur modułów",1,"2.50 K i 0.76 K"
 "T24 metoda wieloskalowa, różnica SOH po roku poniżej 0,2 p.p.",1,"0.059 p.p."
+"T25 klimat z norm 1991-2020 w środkach miesięcy, sinusoida bez zmian",1,"0.0e+00 K"
+"T26 gain scheduling, ta sama pulsacja odcięcia dla rho 6, 10 i 17 K",1,"rozrzut 0.0e+00"

@@ -168,6 +168,26 @@ res(end+1,:) = {'T23 rewersja przepływu co 120 s zmniejsza różnicę temperatu
 e = 100*abs(i1.SOH_10y - i2.SOH_10y);
 res(end+1,:) = {'T24 metoda wieloskalowa, różnica SOH po roku poniżej 0,2 p.p.', e < 0.2, sprintf('%.3f p.p.', e)};
 
+%% T25: klimat z norm odtwarza średnie miesięczne i roczne, sinusoida bez zmian
+days = [31 28 31 30 31 30 31 31 30 31 30 31];
+mid = cumsum(days) - days/2;
+e = 0; ea = 0;
+for c = {'opole', 'madryt', 'dubaj'}
+    Cn = climate_profile(c{1}, 'normy');
+    e = max(e, max(abs(climate_mean(Cn, mid) - Cn.normals.mean)));
+    ea = max(ea, abs(Cn.T_mean - mean(Cn.normals.mean)));
+end
+Cs = climate_profile('opole');
+es = abs(ambient_temp(Cs, 200, 9) - (Cs.T_mean - Cs.A_year*cos(2*pi*185/365) + Cs.A_day*cos(-pi/2)));
+res(end+1,:) = {'T25 klimat z norm 1991-2020 w środkach miesięcy, sinusoida bez zmian', e < 1e-9 && ea < 1e-9 && es < 1e-9, ...
+    sprintf('%.1e K', max([e ea es]))};
+
+%% T26: GS utrzymuje pulsację odcięcia pętli chłodzenia od 5,7 do 17 K
+w = logspace(-5, -1, 300);
+wc = arrayfun(@(r) thermal_loop(P, r, 1, w).wc, [6 10 17]);
+d = (max(wc) - min(wc))/mean(wc);
+res(end+1,:) = {'T26 gain scheduling, ta sama pulsacja odcięcia dla rho 6, 10 i 17 K', d < 0.01, sprintf('rozrzut %.1e', d)};
+
 ok = all(cell2mat(res(:,2)));
 for k = 1:size(res, 1)
     if res{k,2}, tag = '[OK]  '; else, tag = '[BŁĄD]'; end
