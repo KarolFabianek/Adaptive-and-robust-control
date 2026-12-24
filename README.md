@@ -78,6 +78,20 @@ Wszystkie wymagania we wszystkich trzech klimatach spełnia tylko LIFE-PRO. Szcz
 
 **Metoda wieloskalowa sprawdzona symulacją każdego dnia.** Symulacja 10 lat liczy w miesiącu dwie doby reprezentatywne. Ten sam układ policzony dzień po dniu, 3650 dób, daje SOH różne o najwyżej 0,09 p.p. we wszystkich klimatach.
 
+**Klimat sprawdzony na normach 1991–2020.** Sinusoidę roczną i dobową porównano z normami IMGW-PIB (Opole), AEMET (Madryt) i NOAA (Dubaj). Średnie miesięczne różnią się o 1,1 do 1,3 K (RMSE). Symulacja 10 lat z temperaturą z norm zmienia SOH o najwyżej 0,46 p.p., a LIFE-PRO nadal spełnia wymaganie 80% we wszystkich klimatach.
+
+![Klimat z norm](Projekt/figures/e20_climate_normals.png)
+
+**Czas ładowania jak w samochodach seryjnych.** Przy 25°C model ładuje się od 10 do 80% w 24,5 min ze średnią mocą 111 kW. Według EV Database MG4 64 kWh potrzebuje 25 min, Tesla Model 3 RWD 24 min, a CUPRA Born 58 kWh 34 min.
+
+![Samochody seryjne](Projekt/figures/e21_charging_benchmark.png)
+
+**Simulink ze standardowych bloków.** Drugi model Simulinka nie zawiera bloków MATLAB Function. Pakiet, regulator prądu, regulator GS-PI z anti-windupem, obserwator i wskaźniki są zbudowane z bloków Integrator, Gain, Sum, Product, MinMax, Saturation, Switch i Lookup Table. Model liczy w czasie ciągłym, a skrypt niejawną metodą Eulera. Czas ładowania obu implementacji różni się najwyżej o 0,1 min, a temperatura rdzenia o mniej niż 0,01 K.
+
+![Simulink z bloków](Projekt/figures/e22_simulink_bloki.png)
+
+![Pakiet z bloków](Projekt/figures/e22_simulink_pakiet.png)
+
 **Dłuższa trwałość obniża koszt.** W Dubaju bateria osiąga 80% pojemności po 4,1 roku z typowym BMS i po 11,6 roku z LIFE-PRO. Koszt jej zużycia spada z 42 do 17 zł na 100 km przy założonej cenie 600 zł/kWh.
 
 ![Trwałość i koszt](Projekt/figures/e13_service_life.png)
@@ -92,26 +106,31 @@ W Windows wystarczy dwukrotnie kliknąć `Projekt/URUCHOM.bat`. Otwiera MATLAB i
 cd Projekt
 przewodnik     % cały projekt krok po kroku, z wyjaśnieniami, około 10 min
 start_here     % menu pojedynczych eksperymentów
-panel          % interaktywny panel
-run_all        % testy i wszystkie eksperymenty, około 90 min
+panel          % BTMS Studio, interaktywna aplikacja (dodatek)
+run_all        % testy i wszystkie eksperymenty, około 95 min
+open_system('simulink/btms_bloki.slx')          % model Simulink ze standardowych bloków
+open_system('simulink/btms_life_simulink.slx')  % model Simulink z blokami MATLAB Function
 ```
 
-![Panel](Projekt/figures/panel.png)
+**BTMS Studio** (`panel`) to dodatkowa aplikacja z siedmioma zakładkami: przegląd wymagań i testy, szybkie ładowanie z cyfrowym bliźniakiem pakietu i odtwarzaniem sesji, doba użytkowania, 10 lat z pętlą SOH, projekt regulatora GS z suwakiem punktu pracy, mapa bezpiecznego prądu anody i galeria wszystkich wykresów.
+
+![BTMS Studio](Projekt/figures/panel.png)
 
 ## Eksperymenty
 
 | | Temat | | Temat |
 |---|---|---|---|
-| E01 | charakterystyki modelu, mapy litowania i starzenia | E10 | stabilność odporna, wspólna funkcja Lapunowa |
-| E02 | szybkie ładowanie, 6 strategii w 6 temperaturach | E11 | ochrona baterii na postoju |
-| E03 | PI i gain scheduling, analiza częstotliwościowa | E12 | wkład kolejnych mechanizmów |
-| E04 | optymalna temperatura ładowania | E13 | czas do 80% SOH i koszt |
-| E05 | 10 lat eksploatacji w 3 klimatach | E14 | wrażliwość na parametry i użytkowanie |
-| E06 | Monte Carlo, odporność na niepewność | E15 | awaria chłodzenia, sterowanie odporne i adaptacyjne |
-| E07 | identyfikacja parametrów metodą RLS | E16 | pomiar pojemności w BMS i błąd czujnika prądu |
-| E08 | kształt degradacji na danych NASA B0005 | E17 | model starzenia na tle literatury i danych flotowych |
-| E09 | model Simulink i porównanie ze skryptem | E18 | pakiet z 4 modułów, przepływ cieczy i jego rewersja |
-| | | E19 | weryfikacja metody wieloskalowej, symulacja każdego dnia |
+| E01 | charakterystyki modelu, mapy litowania i starzenia | E12 | wkład kolejnych mechanizmów |
+| E02 | szybkie ładowanie, 6 strategii w 6 temperaturach | E13 | czas do 80% SOH i koszt |
+| E03 | PI i gain scheduling, analiza częstotliwościowa | E14 | wrażliwość na parametry i użytkowanie |
+| E04 | optymalna temperatura ładowania | E15 | awaria chłodzenia, sterowanie odporne i adaptacyjne |
+| E05 | 10 lat eksploatacji w 3 klimatach | E16 | pomiar pojemności w BMS i błąd czujnika prądu |
+| E06 | Monte Carlo, odporność na niepewność | E17 | model starzenia na tle literatury i danych flotowych |
+| E07 | identyfikacja parametrów metodą RLS | E18 | pakiet z 4 modułów, przepływ cieczy i jego rewersja |
+| E08 | kształt degradacji na danych NASA B0005 | E19 | weryfikacja metody wieloskalowej, symulacja każdego dnia |
+| E09 | model Simulink i porównanie ze skryptem | E20 | model klimatu na tle norm 1991–2020 |
+| E10 | stabilność odporna, wspólna funkcja Lapunowa | E21 | szybkie ładowanie na tle samochodów seryjnych |
+| E11 | ochrona baterii na postoju | E22 | model Simulink ze standardowych bloków |
 
 Wszystkie liczby: [PODSUMOWANIE.md](Projekt/results/PODSUMOWANIE.md). Równania i metodyka: [DOKUMENTACJA.md](Projekt/docs/DOKUMENTACJA.md). Ćwiczenia: [LABORATORIUM.md](LABORATORIUM.md). Wykład: [PDF](Prezentacja/BTMS_WYKLAD_FABIANEK_FORTUNA.pdf), [PPTX](Prezentacja/BTMS_WYKLAD_FABIANEK_FORTUNA.pptx).
 

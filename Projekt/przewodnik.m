@@ -17,7 +17,7 @@ for k = start:numel(rozdz)
     if strcmp(tryb, 'auto') || k == numel(rozdz), continue, end
     if strcmpi(strtrim(input('\n  Enter: dalej, q: koniec  ', 's')), 'q'), return, end
 end
-fprintf('\n  Dalej: panel (własne warunki), start_here (pojedyncze eksperymenty), run_all (całość).\n\n');
+fprintf('\n  Dalej: panel (aplikacja BTMS Studio), start_here (pojedyncze eksperymenty), run_all (całość).\n\n');
 end
 
 %% 1

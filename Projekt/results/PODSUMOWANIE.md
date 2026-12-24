@@ -1,4 +1,4 @@
-# Podsumowanie wyników (wygenerowane przez run_all.m, 2026-12-24 15:24, MATLAB R2026b)
+# Podsumowanie wyników (wygenerowane przez run_all.m, 2026-12-24 19:25, MATLAB R2026b)
 
 Testy poprawności: wszystkie zaliczone
 
@@ -140,3 +140,44 @@ Szybkie ładowanie przy 35°C, 20 l/min: różnica temperatur modułów 2,6 K, z
 | dubaj | STD-90 | 68,82% | 68,78% | -0,04 p.p. |
 | dubaj | LIFE-ADAPT | 80,50% | 80,42% | -0,08 p.p. |
 | dubaj | LIFE-PRO | 81,52% | 81,47% | -0,05 p.p. |
+
+## E20. Model klimatu na tle norm 1991-2020
+
+| klimat | źródło norm | średnia roczna: normy | średnia roczna: model | RMSE średnich miesięcznych |
+|---|---|---:|---:|---:|
+| opole | IMGW-PIB, Opole, 1991-2020 | 9,57 °C | 8,45 °C | 1,19 K |
+| madryt | AEMET, Madrid Retiro, 1991-2020 | 15,42 °C | 14,96 °C | 1,31 K |
+| dubaj | NOAA, Dubai International Airport, 1991-2020 | 28,48 °C | 27,96 °C | 1,13 K |
+
+| klimat | strategia | SOH, sinusoida | SOH, normy | różnica |
+|---|---|---:|---:|---:|
+| opole | STD-90 | 87,33% | 87,27% | -0,06 p.p. |
+| opole | LIFE-ADAPT | 89,09% | 88,63% | -0,46 p.p. |
+| opole | LIFE-PRO | 89,09% | 88,63% | -0,46 p.p. |
+| madryt | STD-90 | 83,44% | 83,28% | -0,15 p.p. |
+| madryt | LIFE-ADAPT | 85,57% | 85,25% | -0,32 p.p. |
+| madryt | LIFE-PRO | 85,57% | 85,25% | -0,32 p.p. |
+| dubaj | STD-90 | 68,82% | 68,37% | -0,45 p.p. |
+| dubaj | LIFE-ADAPT | 80,50% | 80,34% | -0,16 p.p. |
+| dubaj | LIFE-PRO | 81,52% | 81,28% | -0,25 p.p. |
+
+## E22. Model Simulink ze standardowych bloków i skrypt MATLAB
+
+| strategia | otoczenie | czas: bloki i skrypt | Tc,max: bloki i skrypt | φ_min: bloki i skrypt | litowanie: bloki i skrypt |
+|---|---:|---:|---:|---:|---:|
+| LIFE | 0 °C | 25,7 i 25,7 min | 31,39 i 31,39 °C | 14,3 i 14,3 mV | 0,0 i 0,0 ppm |
+| LIFE | 25 °C | 21,0 i 21,0 min | 32,16 i 32,16 °C | 52,6 i 52,7 mV | 0,0 i 0,0 ppm |
+| LIFE | 35 °C | 21,0 i 21,0 min | 35,13 i 35,13 °C | 51,0 i 51,1 mV | 0,0 i 0,0 ppm |
+| STD-90 | 0 °C | 67,4 i 67,5 min | 15,00 i 15,00 °C | -8,0 i -8,0 mV | 40,0 i 39,9 ppm |
+
+## E21. Szybkie ładowanie od 10 do 80% przy 25°C na tle samochodów seryjnych
+
+Dane samochodów: szacunki EV Database.
+
+| pojazd | pojemność użytkowa | czas | moc średnia | średni C-rate |
+|---|---:|---:|---:|---:|
+| model STD-90 | 60,5 kWh | 26,2 min | 104 kW | 1,72C |
+| model LIFE | 60,5 kWh | 24,5 min | 111 kW | 1,84C |
+| MG4 Electric 64 kWh | 61,7 kWh | 25,0 min | 107 kW | 1,73C |
+| CUPRA Born 58 kWh | 58,0 kWh | 34,0 min | 75 kW | 1,29C |
+| Tesla Model 3 RWD (2025) | 60,0 kWh | 24,0 min | 110 kW | 1,83C |

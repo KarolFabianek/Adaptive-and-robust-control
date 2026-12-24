@@ -1,57 +1,252 @@
 function app = panel()
-%PANEL  Interaktywny panel: sesja ładowania, doba i wieloletnia eksploatacja.
+%PANEL  BTMS Studio: interaktywna aplikacja projektu.
+%
+%   Zakładki:
+%     Projekt            wymagania, wynik główny, schemat układu, testy
+%     Szybkie ładowanie  sesja DC z odtwarzaniem i cyfrowym bliźniakiem pakietu
+%     Doba               24 h użytkowania w wybranym klimacie i miesiącu
+%     10 lat             eksploatacja, pętla SOH, klimat z sinusoidy albo z norm
+%     Regulator GS       pętla chłodzenia: moduł L(jw) i odpowiedź na zakłócenie
+%     Anoda              mapa bezpiecznego prądu ładowania
+%     Wyniki             wykresy wszystkich eksperymentów
 bms_setup();
 P = bms_params();
 S = plot_style();
+root = fileparts(mfilename('fullpath'));
 keys = {'CC','PI','GS','GS_SAFE','STD_100','STD_90','LIFE','LIFE_ADAPT','LIFE_PRO'};
 long = keys(5:9);
 clim = {'opole','madryt','dubaj'};
+light = [0.95 0.97 0.99];
 
-app.fig = uifigure('Name', 'Sterowanie ładowaniem i temperaturą baterii', 'Position', [60 60 1280 760]);
+app.fig = uifigure('Name', 'BTMS Studio: ładowanie i temperatura baterii EV', 'Position', [40 40 1380 820], 'Color', 'w');
 try theme(app.fig, 'light'); catch, end
-g = uigridlayout(app.fig, [1 1], 'Padding', 0);
-tabs = uitabgroup(g);
+g0 = uigridlayout(app.fig, [2 1], 'RowHeight', {58, '1x'}, 'Padding', 0, 'RowSpacing', 0);
+header(g0);
+tabs = uitabgroup(g0);
+app.timer = [];
+app.overview = tab_overview();
 app.session = tab_session();
 app.day = tab_day();
 app.life = tab_life();
+app.gs = tab_gs();
+app.anode = tab_anode();
+app.gallery = tab_gallery();
+app.fig.CloseRequestFcn = @close_app;
 
-    function t = tab_session()
-        [side, main] = tab_frame('Szybkie ładowanie', [3 2]);
-        t.list = strategy_list(side, keys, {'STD_90', 'LIFE'});
-        t.Ta = numeric_field(side, 'Temperatura otoczenia [°C]', 0, [-10 45]);
-        t.s0 = numeric_field(side, 'SOC na początku [%]', 20, [5 70]);
-        t.s1 = numeric_field(side, 'SOC docelowy [%]', 80, [30 100]);
-        t.ax = result_axes(main, {'Prąd [A]', 'Temperatura rdzenia [°C]', 'Potencjał anody [mV]', 'SOC [%]'}, 'Czas od podłączenia [min]');
-        t.tab = uitable(main, 'ColumnName', {'Strategia', 'Czas [min]', 'Tc,max [°C]', 'φ min [mV]', 'Litowanie [ppm]', 'Energia BTMS [kWh]'});
-        t.tab.Layout.Column = [1 2];
-        t.button = compute_button(side, @simulate_tab);
-        simulate_tab();
-        function simulate_tab(~, ~)
-            arrayfun(@(a) cla(a), t.ax); D = {};
-            o = struct('Ta', t.Ta.Value, 'soc_plug', t.s0.Value/100, 'soc_target', max(t.s1.Value, t.s0.Value + 5)/100);
-            for s = t.list.Value
-                [r, L] = simulate_session(P, strategy_config(P, s{1}), o);
-                plot_strategy(t.ax(1), L.t/60, L.I, s{1}); plot_strategy(t.ax(2), L.t/60, L.Tc, s{1});
-                plot_strategy(t.ax(3), L.t/60, 1000*L.phi, s{1}); plot_strategy(t.ax(4), L.t/60, 100*L.soc, s{1});
-                D(end+1, :) = {S.short(s{1}), r.t_charge_min, r.Tc_max, r.phi_min_mV, r.Q_pl_ppm, r.E_TM_kWh}; %#ok<AGROW>
-            end
-            limit_line(t.ax(2), 40); limit_line(t.ax(3), 0); legend(t.ax(1), 'Location', 'best');
-            t.tab.Data = format_table(D);
+%% Nagłówek
+    function header(p)
+        h = uigridlayout(p, [2 2], 'ColumnWidth', {'1x', 420}, 'RowHeight', {28, 18}, ...
+            'BackgroundColor', S.navy, 'Padding', [16 6 16 6], 'RowSpacing', 0);
+        uilabel(h, 'Text', 'BTMS Studio', 'FontSize', 21, 'FontWeight', 'bold', 'FontColor', 'w');
+        r = uilabel(h, 'Text', 'Politechnika Opolska, WEAiI', 'FontColor', [0.8 0.86 0.95], ...
+            'HorizontalAlignment', 'right', 'FontSize', 13);
+        r.Layout.Row = 1; r.Layout.Column = 2;
+        s = uilabel(h, 'Text', 'Sterowanie ładowaniem i temperaturą pakietu 96s50p (60,5 kWh) z ograniczeniem starzenia', ...
+            'FontColor', [0.8 0.86 0.95], 'FontSize', 12);
+        s.Layout.Row = 2; s.Layout.Column = 1;
+        a = uilabel(h, 'Text', 'Karol Fabianek, Paweł Fortuna', 'FontColor', [0.8 0.86 0.95], ...
+            'HorizontalAlignment', 'right', 'FontSize', 12);
+        a.Layout.Row = 2; a.Layout.Column = 2;
+    end
+
+%% Zakładka: Projekt
+    function t = tab_overview()
+        tb = uitab(tabs, 'Title', 'Projekt');
+        gl = uigridlayout(tb, [3 2], 'ColumnWidth', {'1.05x', '1x'}, 'RowHeight', {'fit', '1x', 44}, ...
+            'Padding', 14, 'RowSpacing', 12, 'ColumnSpacing', 16);
+        rq = uipanel(gl, 'Title', 'Wymagania projektu i ich spełnienie (LIFE-PRO)', 'FontWeight', 'bold', 'BackgroundColor', 'w');
+        rg = uigridlayout(rq, [4 2], 'ColumnWidth', {34, '1x'}, 'RowHeight', repmat({'fit'}, 1, 4), 'BackgroundColor', 'w');
+        R = requirement_rows();
+        for k = 1:4
+            uilabel(rg, 'Text', R{k, 1}, 'FontSize', 22, 'FontColor', R{k, 3}, 'FontWeight', 'bold');
+            uilabel(rg, 'Text', R{k, 2}, 'WordWrap', 'on', 'FontSize', 13, 'Interpreter', 'html');
+        end
+        sp = uipanel(gl, 'Title', 'SOH po 10 latach [%] (E05)', 'FontWeight', 'bold', 'BackgroundColor', 'w');
+        sg = uigridlayout(sp, [2 1], 'RowHeight', {'1x', 'fit'}, 'BackgroundColor', 'w');
+        t.soh = uitable(sg, 'FontSize', 13, 'RowName', {});
+        uilabel(sg, 'Text', 'Czerwone pola nie spełniają wymagania 80%. Wyniki z results/e05_lifetime_summary.csv.', ...
+            'FontColor', S.grey, 'WordWrap', 'on');
+        fill_soh_table(t.soh);
+        im = uiimage(gl, 'ScaleMethod', 'fit');
+        f = fullfile(root, 'figures', 'schemat_ukladu.png');
+        if isfile(f), im.ImageSource = f; end
+        im.Layout.Row = 2; im.Layout.Column = 1;
+        tp = uipanel(gl, 'Title', 'Weryfikacja', 'FontWeight', 'bold', 'BackgroundColor', 'w');
+        tp.Layout.Row = 2; tp.Layout.Column = 2;
+        tg = uigridlayout(tp, [2 1], 'RowHeight', {'fit', '1x'}, 'BackgroundColor', 'w');
+        uilabel(tg, 'Text', ['Przycisk „Uruchom testy” wykonuje 26 testów poprawności: bilans energii i ładunku, ' ...
+            'zbieżność, fazę CV, obserwator, kalibrację starzenia, moduły i metodę wieloskalową.'], 'WordWrap', 'on');
+        t.log = uitextarea(tg, 'Editable', 'off', 'FontName', 'Consolas', 'FontSize', 11, ...
+            'Value', {'Wynik testów pojawi się tutaj.'});
+        bg = uigridlayout(gl, [1 4], 'Padding', 0, 'ColumnSpacing', 10);
+        bg.Layout.Row = 3; bg.Layout.Column = [1 2];
+        action_button(bg, 'Uruchom testy', @run_tests_cb, S.navy);
+        action_button(bg, 'Dokumentacja', @(~, ~) open_file(fullfile(root, 'docs', 'DOKUMENTACJA.md')), S.blue);
+        action_button(bg, 'Folder wyników', @(~, ~) open_file(fullfile(root, 'results')), S.blue);
+        action_button(bg, 'Projekt na GitHubie', @(~, ~) web('https://github.com/KarolFabianek/Adaptive-and-robust-control', '-browser'), S.green);
+        function run_tests_cb(~, ~)
+            d = uiprogressdlg(app.fig, 'Title', 'Testy', 'Message', '26 testów, około 40 s', 'Indeterminate', 'on');
+            [txt, ok] = evalc('run_tests()');
+            close(d);
+            lines = strtrim(splitlines(txt));
+            lines = lines(startsWith(lines, '[') | contains(lines, 'Wynik'));
+            t.log.Value = lines;
+            if ok, uialert(app.fig, 'Wszystkie testy zaliczone.', 'Testy', 'Icon', 'success'); end
         end
     end
 
+    function R = requirement_rows()
+        ok = char(10004); g = S.green;
+        R = {ok, '<b>SOH ≥ 80% po 10 latach.</b> Opole 89,1%, Madryt 85,6%, Dubaj 81,5%. Typowy BMS w Dubaju 68,8%.', g
+             ok, '<b>Utrzymanie pojemności.</b> Brak litowania anody. W Dubaju 11,6 roku do 80% SOH zamiast 4,1 roku (STD-100).', g
+             ok, '<b>Sterowanie ładowaniem.</b> Prąd z potencjału anody, CC-CV 4,20 V, docelowy SOC 65 do 85%, podgrzewanie. Przy 0°C 21,7 min zamiast 46,7 min.', g
+             ok, '<b>Nominalne temperatury.</b> Rdzeń przy szybkim ładowaniu do 32,4°C, w pracy do 33,0°C przez 10 lat.', g};
+    end
+
+    function fill_soh_table(h)
+        f = fullfile(root, 'results', 'e05_lifetime_summary.csv');
+        if ~isfile(f), h.Data = {'brak wyników, uruchom exp05_lifetime'}; return, end
+        T = readtable(f, 'TextType', 'char');
+        cl = {'Opole', 'Madryt', 'Dubaj'};
+        V = nan(3, numel(long));
+        for i = 1:3
+            for j = 1:numel(long)
+                r = strcmp(T.climate, clim{i}) & strcmp(T.strategy, long{j});
+                if any(r), V(i, j) = T.SOH_10y_pct(r); end
+            end
+        end
+        h.Data = [cl', arrayfun(@(x) num_pl(x, 1), V, 'UniformOutput', false)];
+        h.ColumnName = [{'Klimat'}, values(S.short, long)];
+        [ii, jj] = find(V < 80);
+        if ~isempty(ii)
+            addStyle(h, uistyle('BackgroundColor', [0.98 0.85 0.84], 'FontColor', S.red), 'cell', [ii, jj + 1]);
+        end
+        [ii, jj] = find(V >= 80);
+        addStyle(h, uistyle('BackgroundColor', [0.86 0.94 0.90]), 'cell', [ii, jj + 1]);
+    end
+
+%% Zakładka: Szybkie ładowanie
+    function t = tab_session()
+        [side, main] = tab_frame('Szybkie ładowanie');
+        main.RowHeight = {66, '1x', '1x', 130}; main.ColumnWidth = {'1x', '1x', 360};
+        t.list = strategy_list(side, keys, {'STD_90', 'LIFE'});
+        t.Ta = numeric_field(side, 'Temperatura otoczenia [°C]', 0, [-20 45]);
+        t.s0 = numeric_field(side, 'SOC przy podłączeniu [%]', 20, [5 70]);
+        t.s1 = numeric_field(side, 'SOC docelowy [%]', 80, [30 100]);
+        t.drive = dropdown_field(side, 'Dojazd do ładowarki', {'15 min autostradą', 'bez dojazdu'}, {900, 0}, 900);
+        t.nmod = dropdown_field(side, 'Pakiet', {'model skupiony', '4 moduły, stały przepływ', '4 moduły, rewersja co 120 s'}, {0, 1, 2}, 0);
+        t.button = compute_button(side, @simulate_tab);
+        kp = uigridlayout(main, [1 5], 'Padding', 0, 'ColumnSpacing', 8);
+        kp.Layout.Column = [1 3];
+        t.kpi = gobjects(1, 5);
+        nm = {'Czas ładowania', 'Tc max', 'Potencjał anody min', 'Litowanie', 'Utrata pojemności'};
+        for q = 1:5, t.kpi(q) = kpi_tile(kp, nm{q}); end
+        t.ax = gobjects(1, 4);
+        tt = {'Prąd pakietu [A]', 'Temperatura rdzenia [°C]', 'Potencjał anody [mV]', 'SOC [%]'};
+        for q = 1:4
+            t.ax(q) = uiaxes(main); t.ax(q).Layout.Row = 1 + ceil(q/2); t.ax(q).Layout.Column = 2 - mod(q, 2);
+            title(t.ax(q), tt{q}); xlabel(t.ax(q), 'Czas od podłączenia [min]'); hold(t.ax(q), 'on'); grid(t.ax(q), 'on');
+        end
+        tw = uipanel(main, 'Title', 'Cyfrowy bliźniak pakietu', 'FontWeight', 'bold', 'BackgroundColor', 'w');
+        tw.Layout.Row = [2 3]; tw.Layout.Column = 3;
+        twg = uigridlayout(tw, [2 1], 'RowHeight', {26, '1x'}, 'BackgroundColor', 'w');
+        t.twin_sel = uidropdown(twg, 'Items', {'-'}, 'ValueChangedFcn', @(~, ~) twin_select());
+        t.twin_ax = uiaxes(twg); t.H = twin_init(t.twin_ax);
+        t.tab = uitable(main, 'ColumnName', {'Strategia', 'Czas [min]', 'Tc,max [°C]', 'φ min [mV]', 'Litowanie [ppm]', 'Utrata [ppm]', 'Energia BTMS [kWh]'}, 'RowName', {});
+        t.tab.Layout.Row = 4; t.tab.Layout.Column = [1 2];
+        pb = uigridlayout(main, [3 3], 'RowHeight', {22, 30, 30}, 'ColumnWidth', {'1x', '1x', '1x'}, 'Padding', 0);
+        pb.Layout.Row = 4; pb.Layout.Column = 3;
+        t.tlab = uilabel(pb, 'Text', 'Odtwarzanie: t = 0 min', 'FontWeight', 'bold'); t.tlab.Layout.Column = [1 3];
+        t.slider = uislider(pb, 'Limits', [-15 30], 'Value', 0, 'MajorTicks', [], 'MinorTicks', [], ...
+            'ValueChangingFcn', @(~, e) twin_time(e.Value), 'ValueChangedFcn', @(s, ~) twin_time(s.Value));
+        t.slider.Layout.Column = [1 3];
+        uibutton(pb, 'Text', 'Odtwórz', 'ButtonPushedFcn', @(~, ~) play(true), 'BackgroundColor', S.green, 'FontColor', 'w');
+        uibutton(pb, 'Text', 'Pauza', 'ButtonPushedFcn', @(~, ~) play(false));
+        uibutton(pb, 'Text', 'Od początku', 'ButtonPushedFcn', @(~, ~) twin_time(t.slider.Limits(1)));
+        t.logs = {}; t.names = {}; t.cur = gobjects(1, 4);
+        simulate_tab();
+
+        function simulate_tab(~, ~)
+            play(false);
+            arrayfun(@(a) cla(a), t.ax); D = {};
+            Q = P;
+            if t.nmod.Value > 0, Q.n_mod = 4; Q.flow_rev_s = 120*(t.nmod.Value == 2); end
+            o = struct('Ta', t.Ta.Value, 'soc_plug', t.s0.Value/100, 'soc_target', max(t.s1.Value, t.s0.Value + 5)/100, ...
+                'drive_s', t.drive.Value);
+            t.logs = {}; t.names = {}; t.res = {};
+            w = uiprogressdlg(app.fig, 'Title', 'Symulacja sesji', 'Indeterminate', 'on');
+            for s = t.list.Value
+                w.Message = S.label(s{1});
+                [r, L] = simulate_session(Q, strategy_config(Q, s{1}), o);
+                plot_strategy(t.ax(1), L.t/60, L.I, s{1}); plot_strategy(t.ax(2), L.t/60, L.Tc, s{1});
+                plot_strategy(t.ax(3), L.t/60, 1000*L.phi, s{1}); plot_strategy(t.ax(4), L.t/60, 100*L.soc, s{1});
+                if Q.n_mod > 1
+                    plot(t.ax(2), L.t/60, L.Tc_hot, ':', 'Color', S.col(s{1}), 'LineWidth', 1.2, 'HandleVisibility', 'off');
+                end
+                D(end+1, :) = {S.short(s{1}), r.t_charge_min, r.Tc_max, r.phi_min_mV, r.Q_pl_ppm, r.dQ_ppm, r.E_TM_kWh}; %#ok<AGROW>
+                t.logs{end+1} = L; t.names{end+1} = s{1}; t.res{end+1} = r;
+            end
+            close(w);
+            limit_line(t.ax(2), 40); limit_line(t.ax(3), 0); legend(t.ax(1), 'Location', 'best');
+            t.tab.Data = format_table(D);
+            for ic = 1:4, t.cur(ic) = xline(t.ax(ic), 0, '-', 'Color', [0.2 0.2 0.2 0.6], 'LineWidth', 1, 'HandleVisibility', 'off'); end
+            t.twin_sel.Items = values(S.short, t.names); t.twin_sel.ItemsData = 1:numel(t.names);
+            t.twin_sel.Value = numel(t.names);
+            twin_select();
+        end
+        function twin_select()
+            i = t.twin_sel.Value; L = t.logs{i}; r = t.res{i};
+            t.slider.Limits = [L.t(1) L.t(end)]/60;
+            set_kpi(t.kpi(1), [num_pl(r.t_charge_min, 1) ' min'], r.done);
+            set_kpi(t.kpi(2), [num_pl(r.Tc_max, 1) ' °C'], r.Tc_max < 40);
+            set_kpi(t.kpi(3), [num_pl(r.phi_min_mV, 1) ' mV'], r.phi_min_mV >= 0);
+            set_kpi(t.kpi(4), [num_pl(r.Q_pl_ppm, 0) ' ppm'], r.Q_pl_ppm < 1);
+            set_kpi(t.kpi(5), [num_pl(r.dQ_ppm, 0) ' ppm'], r.dQ_ppm < 200);
+            twin_time(L.t(end)/60);
+        end
+        function twin_time(tm)
+            if isempty(t.logs), return, end
+            L = t.logs{t.twin_sel.Value};
+            tm = min(max(tm, L.t(1)/60), L.t(end)/60);
+            [~, k] = min(abs(L.t/60 - tm));
+            t.slider.Value = tm;
+            for j = 1:4, if isgraphics(t.cur(j)), t.cur(j).Value = L.t(k)/60; end, end
+            if L.t(k) < 0, ph = 'jazda do ładowarki'; else, ph = 'ładowanie'; end
+            t.tlab.Text = sprintf('Odtwarzanie: t = %s min, %s', num_pl(L.t(k)/60, 1), ph);
+            twin_update(t.H, L, k, t.Ta.Value, P);
+        end
+        function play(on)
+            if ~isempty(app.timer) && isvalid(app.timer), stop(app.timer); delete(app.timer); end
+            app.timer = [];
+            if ~on || isempty(t.logs), return, end
+            if t.slider.Value >= t.slider.Limits(2) - 0.05, t.slider.Value = t.slider.Limits(1); end
+            stepm = diff(t.slider.Limits)/250;
+            app.timer = timer('ExecutionMode', 'fixedSpacing', 'Period', 0.04, 'TimerFcn', @tick);
+            start(app.timer);
+            function tick(~, ~)
+                if ~isvalid(app.fig), return, end
+                v = t.slider.Value + stepm;
+                twin_time(v);
+                if v >= t.slider.Limits(2), play(false); end
+            end
+        end
+    end
+
+%% Zakładka: Doba
     function t = tab_day()
-        [side, main] = tab_frame('Doba', [2 2]);
+        [side, main] = tab_frame('Doba');
+        main.RowHeight = {'1x', '1x'}; main.ColumnWidth = {'1x', '1x'};
         t.list = strategy_list(side, long, {'STD_100', 'LIFE_ADAPT', 'LIFE_PRO'});
         t.cl = dropdown_field(side, 'Klimat', {'Opole', 'Madryt', 'Dubaj'}, clim, 'dubaj');
+        t.src = dropdown_field(side, 'Model klimatu', {'sinusoida', 'normy 1991-2020'}, {'sinus', 'normy'}, 'sinus');
         t.m = numeric_field(side, 'Miesiąc', 7, [1 12]);
         t.trip = dropdown_field(side, 'Rodzaj dnia', {'roboczy', 'trasa z ładowaniem DC'}, {false, true}, false);
-        t.ax = result_axes(main, {'Temperatura rdzenia [°C]', 'SOC [%]', 'Prąd pakietu [A]', 'Sterowanie termiczne u'}, 'Godzina');
+        t.ax = four_axes(main, {'Temperatura rdzenia [°C]', 'SOC [%]', 'Prąd pakietu [A]', 'Sterowanie termiczne u'}, 'Godzina');
         t.button = compute_button(side, @simulate_tab);
         simulate_tab();
         function simulate_tab(~, ~)
             arrayfun(@(a) cla(a), t.ax);
-            C = climate_profile(t.cl.Value); doy = (round(t.m.Value) - 0.5)*365/12;
+            C = climate_profile(t.cl.Value, t.src.Value); doy = (round(t.m.Value) - 0.5)*365/12;
             for s = t.list.Value
                 cfg = strategy_config(P, s{1});
                 st = init_state(ambient_temp(C, doy, 0, 0), cfg.soc_ac, 1);
@@ -67,44 +262,245 @@ app.life = tab_life();
         end
     end
 
+%% Zakładka: 10 lat
     function t = tab_life()
-        [side, main] = tab_frame('Eksploatacja', [3 2]);
-        t.list = strategy_list(side, long, {'STD_100', 'LIFE_PRO'});
+        [side, main] = tab_frame('10 lat');
+        main.RowHeight = {'1x', '1x', 130}; main.ColumnWidth = {'1x', '1x'};
+        t.list = strategy_list(side, long, {'STD_90', 'LIFE_ADAPT', 'LIFE_PRO'});
         t.cl = dropdown_field(side, 'Klimat', {'Opole', 'Madryt', 'Dubaj'}, clim, 'dubaj');
+        t.src = dropdown_field(side, 'Model klimatu', {'sinusoida', 'normy 1991-2020'}, {'sinus', 'normy'}, 'sinus');
         t.km = numeric_field(side, 'Przebieg dzienny [km]', P.km_per_day, [10 120]);
         t.dc = numeric_field(side, 'Szybkie ładowania w miesiącu', P.dc_per_month, [0 10]);
         t.y = numeric_field(side, 'Horyzont [lata]', 10, [1 20]);
-        t.ax = result_axes(main, {'SOH [%]', 'Docelowy SOC [%]', 'Maksymalna Tc w pracy [°C]', 'Energia BTMS [kWh/mies.]'}, 'Lata');
-        t.tab = uitable(main, 'ColumnName', {'Strategia', 'SOH [%]', 'Kalendarzowe [%]', 'Cykliczne [%]', 'Litowanie [%]', 'Energia [kWh/rok]'});
-        t.tab.Layout.Column = [1 2];
+        t.ax = four_axes(main, {'SOH [%]', 'Poziom ochrony λ', 'Docelowy SOC ładowania AC [%]', 'Energia układu termicznego [kWh/mies.]'}, 'Lata');
+        t.tab = uitable(main, 'ColumnName', {'Strategia', 'SOH [%]', 'Kalendarzowe [p.p.]', 'Cykliczne [p.p.]', 'Litowanie [p.p.]', 'Energia [kWh/rok]', 'Tc max w pracy [°C]'}, 'RowName', {});
+        t.tab.Layout.Row = 3; t.tab.Layout.Column = [1 2];
         t.button = compute_button(side, @simulate_tab);
+        uilabel(side, 'Text', 'Jedna strategia liczy się od 5 do 60 s.', 'FontColor', S.grey, 'WordWrap', 'on');
+        text(t.ax(1), 0.5, 0.5, 'Wybierz strategie i kliknij „Oblicz”', 'Units', 'normalized', ...
+            'HorizontalAlignment', 'center', 'FontSize', 14, 'Color', S.grey);
         function simulate_tab(~, ~)
             arrayfun(@(a) cla(a), t.ax); D = {};
             Q = P; Q.km_per_day = t.km.Value; Q.dc_per_month = round(t.dc.Value);
-            w = uiprogressdlg(app.fig, 'Title', 'Symulacja', 'Indeterminate', 'on');
+            C = climate_profile(t.cl.Value, t.src.Value);
+            w = uiprogressdlg(app.fig, 'Title', 'Symulacja eksploatacji', 'Indeterminate', 'on');
             for s = t.list.Value
-                w.Message = S.short(s{1});
-                [M, i] = simulate_lifetime(Q, s{1}, t.cl.Value, struct('years', round(t.y.Value)));
-                plot_strategy(t.ax(1), [0; M.t_years], 100*[1; M.SOH], s{1}); plot_strategy(t.ax(2), M.t_years, 100*M.soc_ac, s{1});
-                plot_strategy(t.ax(3), M.t_years, M.Tc_max_active, s{1}); plot_strategy(t.ax(4), M.t_years, M.E_TM_kWh, s{1});
-                D(end+1, :) = {S.short(s{1}), 100*i.SOH_10y, 100*i.Q_cal, 100*i.Q_cyc, 100*i.Q_pl, i.E_TM_kWh_year}; %#ok<AGROW>
+                w.Message = [S.label(s{1}) ', ' C.name];
+                [M, i] = simulate_lifetime(Q, s{1}, C, struct('years', round(t.y.Value)));
+                plot_strategy(t.ax(1), [0; M.t_years], 100*[1; M.SOH], s{1});
+                if any(~isnan(M.lambda)) && ~strcmp(s{1}, 'STD_100') && ~strcmp(s{1}, 'STD_90')
+                    plot_strategy(t.ax(2), M.t_years, M.lambda, s{1});
+                end
+                plot_strategy(t.ax(3), M.t_years, 100*M.soc_ac, s{1}); plot_strategy(t.ax(4), M.t_years, M.E_TM_kWh, s{1});
+                D(end+1, :) = {S.short(s{1}), 100*i.SOH_10y, 100*i.Q_cal, 100*i.Q_cyc, 100*i.Q_pl, i.E_TM_kWh_year, max(M.Tc_max_active)}; %#ok<AGROW>
             end
             close(w);
-            limit_line(t.ax(1), 80); limit_line(t.ax(3), 40); legend(t.ax(1), 'Location', 'best');
+            limit_line(t.ax(1), 80); legend(t.ax(1), 'Location', 'southwest');
+            plot(t.ax(1), [0; M.t_years], 100*soh_reference(P, [0; M.t_years]), '--', 'Color', S.grey, 'DisplayName', 'trajektoria odniesienia');
+            t.ax(2).YLim = [0 1.05];
             t.tab.Data = format_table(D);
+            Dn = cell2mat(t.tab.Data(:, 2));
+            removeStyle(t.tab);
+            if ~isempty(Dn)
+                addStyle(t.tab, uistyle('FontColor', S.red, 'FontWeight', 'bold'), 'cell', [find(Dn < 80), 2*ones(nnz(Dn < 80), 1)]);
+            end
         end
     end
 
-    function [side, main] = tab_frame(name, sz)
+%% Zakładka: Regulator GS
+    function t = tab_gs()
+        [side, main] = tab_frame('Regulator GS');
+        main.RowHeight = {'1x', '1x'}; main.ColumnWidth = {'1x', '1x'};
+        w = logspace(-5, -1, 300);
+        uilabel(side, 'Text', 'Punkt pracy ρ = Ts - Tchill [K]', 'FontWeight', 'bold');
+        t.rho = uislider(side, 'Limits', [4 25], 'Value', 6, 'MajorTicks', [4 8 12 17 21 25], ...
+            'ValueChangingFcn', @(~, e) update(e.Value), 'ValueChangedFcn', @(s, ~) update(s.Value));
+        t.info = uilabel(side, 'Text', '', 'WordWrap', 'on', 'Interpreter', 'html', 'VerticalAlignment', 'top');
+        t.info.Layout.Row = [3 16];
+        side.RowHeight{2} = 44;
+        t.ax = gobjects(1, 4);
+        tt = {'Moduł pętli otwartej |L(jω)|', 'Odpowiedź Tc na skok strat o 1 kW', 'Mnożnik nastaw k(ρ) = 17/ρ', 'Pulsacja odcięcia ω_c(ρ)'};
+        for k = 1:4
+            t.ax(k) = uiaxes(main); title(t.ax(k), tt{k}); hold(t.ax(k), 'on'); grid(t.ax(k), 'on');
+        end
+        rr = 4:0.25:25; wc = zeros(numel(rr), 2);
+        for i = 1:numel(rr)
+            for g = 0:1, R = thermal_loop(P, rr(i), g, w); wc(i, g+1) = R.wc; end
+        end
+        kk = arrayfun(@(r) min(P.gs_max, max(P.gs_min, P.rho0/r)), rr);
+        plot(t.ax(3), rr, kk, 'Color', S.green, 'DisplayName', 'GS'); yline(t.ax(3), 1, '--', 'Color', S.purple, 'DisplayName', 'PI');
+        plot(t.ax(4), rr, 1e3*wc(:, 1), '--', 'Color', S.purple, 'DisplayName', 'PI');
+        plot(t.ax(4), rr, 1e3*wc(:, 2), 'Color', S.green, 'DisplayName', 'GS');
+        xlabel(t.ax(3), 'ρ [K]'); xlabel(t.ax(4), 'ρ [K]'); ylabel(t.ax(4), 'ω_c [mrad/s]'); ylabel(t.ax(3), 'k');
+        legend(t.ax(4), 'Location', 'southeast'); legend(t.ax(3), 'Location', 'northeast');
+        t.m3 = plot(t.ax(3), NaN, NaN, 'o', 'MarkerSize', 9, 'MarkerFaceColor', S.orange, 'MarkerEdgeColor', 'k', 'HandleVisibility', 'off');
+        t.m4 = plot(t.ax(4), [NaN NaN], [NaN NaN], 'o', 'MarkerSize', 9, 'MarkerFaceColor', S.orange, 'MarkerEdgeColor', 'k', 'HandleVisibility', 'off');
+        set(t.ax(1), 'XScale', 'log', 'YScale', 'log'); xlabel(t.ax(1), 'ω [rad/s]');
+        yline(t.ax(1), 1, 'k:', 'HandleVisibility', 'off');
+        t.L = [plot(t.ax(1), w, w, '--', 'Color', S.purple, 'DisplayName', 'PI'), plot(t.ax(1), w, w, 'Color', S.green, 'DisplayName', 'GS')];
+        t.wl = [xline(t.ax(1), 1e-3, ':', 'Color', S.purple, 'HandleVisibility', 'off'), xline(t.ax(1), 1e-3, ':', 'Color', S.green, 'HandleVisibility', 'off')];
+        legend(t.ax(1), 'Location', 'southwest');
+        t.y = [plot(t.ax(2), 0, 0, '--', 'Color', S.purple, 'DisplayName', 'PI'), plot(t.ax(2), 0, 0, 'Color', S.green, 'DisplayName', 'GS')];
+        xlabel(t.ax(2), 'Czas [min]'); ylabel(t.ax(2), 'ΔTc [K]'); legend(t.ax(2), 'Location', 'northeast'); xlim(t.ax(2), [0 120]);
+        update(6);
+        function update(rho)
+            R0 = thermal_loop(P, rho, 0, w, [], 1000); R1 = thermal_loop(P, rho, 1, w, [], 1000);
+            set(t.L(1), 'YData', abs(R0.L)); set(t.L(2), 'YData', abs(R1.L));
+            t.wl(1).Value = R0.wc; t.wl(2).Value = R1.wc;
+            set(t.y(1), 'XData', R0.t/60, 'YData', R0.y); set(t.y(2), 'XData', R1.t/60, 'YData', R1.y);
+            set(t.m3, 'XData', rho, 'YData', R1.k);
+            set(t.m4, 'XData', [rho rho], 'YData', 1e3*[R0.wc R1.wc]);
+            t.info.Text = sprintf(['<p>ρ = <b>%s K</b>, mnożnik k = <b>%s</b></p>' ...
+                '<p><b>PI stały:</b> Kp = %s, Ki = %s·10⁻⁶<br>ω<sub>c</sub> = %s mrad/s, zapas fazy %s°<br>szczyt ΔTc = %s K</p>' ...
+                '<p><b>GS:</b> Kp = %s, Ki = %s·10⁻⁶<br>ω<sub>c</sub> = %s mrad/s, zapas fazy %s°<br>szczyt ΔTc = %s K</p>' ...
+                '<p>Wzmocnienie obiektu dQ/du = Gcool·ρ maleje, gdy powierzchnia stygnie. GS mnoży nastawy przez 17/ρ, ' ...
+                'więc pętla ma tę samą pulsację odcięcia dla ρ od 5,7 do 17 K. Przesuń suwak w lewo.</p>'], ...
+                num_pl(rho, 1), num_pl(R1.k, 2), num_pl(R0.Kp, 4), num_pl(1e6*R0.Ki, 1), num_pl(1e3*R0.wc, 2), num_pl(R0.pm, 1), num_pl(R0.peak, 2), ...
+                num_pl(R1.Kp, 4), num_pl(1e6*R1.Ki, 1), num_pl(1e3*R1.wc, 2), num_pl(R1.pm, 1), num_pl(R1.peak, 2));
+        end
+    end
+
+%% Zakładka: Anoda
+    function t = tab_anode()
+        [side, main] = tab_frame('Anoda');
+        main.RowHeight = {'1x'}; main.ColumnWidth = {'1.25x', '1x'};
+        uilabel(side, 'Text', 'Temperatura ogniwa [°C]', 'FontWeight', 'bold');
+        t.T = uislider(side, 'Limits', [-20 45], 'Value', 0, 'MajorTicks', -20:10:40, ...
+            'ValueChangingFcn', @(~, e) slide(e.Value, []), 'ValueChangedFcn', @(~, ~) slide([], []));
+        uilabel(side, 'Text', 'SOC [%]', 'FontWeight', 'bold');
+        t.soc = uislider(side, 'Limits', [5 95], 'Value', 80, 'MajorTicks', 10:20:90, ...
+            'ValueChangingFcn', @(~, e) slide([], e.Value), 'ValueChangedFcn', @(~, ~) slide([], []));
+        t.soh = dropdown_field(side, 'Stan zdrowia', {'nowa (100%)', 'SOH 90%', 'SOH 80%'}, {1, 0.9, 0.8}, 1);
+        t.soh.ValueChangedFcn = @(~, ~) redraw();
+        t.info = uilabel(side, 'Text', '', 'WordWrap', 'on', 'Interpreter', 'html', 'VerticalAlignment', 'top');
+        t.info.Layout.Row = [7 16];
+        side.RowHeight{2} = 56; side.RowHeight{4} = 56;
+        t.ax = [uiaxes(main), uiaxes(main)];
+        redraw();
+        function redraw()
+            Tg = -20:1:45; sg = 0.05:0.025:0.95; M = zeros(numel(sg), numel(Tg));
+            for i = 1:numel(sg)
+                for j = 1:numel(Tg), M(i, j) = imax_C(Tg(j), sg(i)); end
+            end
+            a = t.ax(1); cla(a); hold(a, 'on');
+            imagesc(a, Tg, 100*sg, min(M, 4)); set(a, 'YDir', 'normal'); axis(a, 'tight');
+            colormap(a, parula); cb = colorbar(a); cb.Label.String = 'Bezpieczny prąd [C]';
+            contour(a, Tg, 100*sg, M, [0.29 0.5 1 1.71 3], 'k', 'ShowText', 'on', 'LabelSpacing', 400);
+            xlabel(a, 'Temperatura ogniwa [°C]'); ylabel(a, 'SOC [%]');
+            title(a, 'Największy prąd bez litowania anody (zapas 15 mV)');
+            t.mk = plot(a, NaN, NaN, 'o', 'MarkerSize', 12, 'MarkerFaceColor', 'w', 'MarkerEdgeColor', 'k', 'LineWidth', 2);
+            b = t.ax(2); cla(b); hold(b, 'on'); grid(b, 'on');
+            t.phi = plot(b, NaN, NaN, 'Color', S.blue);
+            t.imk = plot(b, NaN, NaN, 'o', 'MarkerSize', 9, 'MarkerFaceColor', S.orange, 'MarkerEdgeColor', 'k');
+            yline(b, 0, '--', 'litowanie poniżej 0 V', 'Color', S.red, 'LabelHorizontalAlignment', 'right');
+            xline(b, 300/P.Q_pack_Ah, ':', 'limit 300 A', 'Color', S.grey);
+            xlabel(b, 'Prąd ładowania [C]'); ylabel(b, 'φ_{an} [mV]'); title(b, 'Potencjał anody w funkcji prądu');
+            xlim(b, [0 3]);
+            update(t.T.Value, t.soc.Value);
+        end
+        function slide(T, soc)
+            if isempty(T), T = t.T.Value; end
+            if isempty(soc), soc = t.soc.Value; end
+            update(T, soc);
+        end
+        function update(T, soc)
+            s = soc/100; I = linspace(0, 3, 200);
+            [~, ~, Ran] = cell_resistance(P, T, s, t.soh.Value);
+            phi = 1000*(anode_ocp(P, s) - I*P.Q_cell_Ah*Ran);
+            im = imax_C(T, s);
+            set(t.mk, 'XData', T, 'YData', soc);
+            set(t.phi, 'XData', I, 'YData', phi);
+            set(t.imk, 'XData', im, 'YData', 1000*P.phi_margin);
+            t.ax(2).YLim = [-150, 1000*anode_ocp(P, 0.05) + 20];
+            t.info.Text = sprintf(['<p style="font-size:15px">Bezpieczny prąd: <b>%sC</b> (%s A na pakiet)</p>' ...
+                '<p>Potencjał anody bez prądu: %s mV<br>Rezystancja anody ogniwa: %s mΩ</p>' ...
+                '<p>Przy SOC 80%% anoda pracuje około 100 mV nad potencjałem litu. W zimnie rezystancja anody rośnie, ' ...
+                'więc bezpieczny prąd spada: 1,85C w 25°C, tylko 0,29C w 0°C. Strategia LIFE liczy ten limit co sekundę.</p>'], ...
+                num_pl(im, 2), num_pl(im*P.Q_pack_Ah, 0), num_pl(1000*anode_ocp(P, s), 1), num_pl(1000*Ran, 1));
+        end
+        function c = imax_C(T, s)
+            [~, ~, Ran] = cell_resistance(P, T, s, t.soh.Value);
+            c = max(0, (anode_ocp(P, s) - P.phi_margin)/Ran/P.Q_cell_Ah);
+        end
+    end
+
+%% Zakładka: Wyniki
+    function t = tab_gallery()
+        tb = uitab(tabs, 'Title', 'Wyniki');
+        gl = uigridlayout(tb, [2 2], 'ColumnWidth', {320, '1x'}, 'RowHeight', {'1x', 44}, 'Padding', 12);
+        F = dir(fullfile(root, 'figures', '*.png'));
+        F = F(~strcmp({F.name}, 'panel.png'));
+        names = erase({F.name}, '.png');
+        t.list = uilistbox(gl, 'Items', cellfun(@figure_title, names, 'UniformOutput', false), 'ItemsData', names, ...
+            'ValueChangedFcn', @(s, ~) show(s.Value));
+        t.list.Layout.Row = [1 2];
+        t.img = uiimage(gl, 'ScaleMethod', 'fit');
+        t.img.Layout.Row = 1; t.img.Layout.Column = 2;
+        bg = uigridlayout(gl, [1 3], 'ColumnWidth', {'1x', 160, 160}, 'Padding', 0);
+        t.cap = uilabel(bg, 'Text', '', 'WordWrap', 'on', 'FontSize', 13);
+        action_button(bg, 'Otwórz plik', @(~, ~) open_file(fullfile(root, 'figures', [t.list.Value '.png'])), S.blue);
+        action_button(bg, 'Folder wykresów', @(~, ~) open_file(fullfile(root, 'figures')), S.blue);
+        if ~isempty(names), show(names{1}); end
+        function show(n)
+            t.list.Value = n;
+            t.img.ImageSource = fullfile(root, 'figures', [n '.png']);
+            t.cap.Text = [figure_title(n) '. Plik: figures/' n '.png'];
+        end
+    end
+
+    function s = figure_title(n)
+        D = {'e01_calendar_map', 'E01 Mapa starzenia kalendarzowego'
+             'e01_ocv_anode', 'E01 OCV ogniwa i potencjał anody'
+             'e01_plating_map', 'E01 Bezpieczny prąd bez litowania'
+             'e01_resistance', 'E01 Rezystancja od temperatury i SOC'
+             'e01_v_shape', 'E01 Kształt V zużycia od temperatury'
+             'e02_session_0C', 'E02 Szybkie ładowanie przy 0°C'
+             'e02_session_35C', 'E02 Szybkie ładowanie przy 35°C'
+             'e02_summary', 'E02 Porównanie strategii ładowania'
+             'e03_bode_gs', 'E03 Pętla chłodzenia: PI i GS'
+             'e03_disturbance', 'E03 Odpowiedź na zakłócenie cieplne'
+             'e03_lecture_session_35C', 'E03 Sesja przy 35°C: PI i GS'
+             'e03_lecture_u_25C', 'E03 Sterowanie chłodzeniem przy 25°C'
+             'e04_charge_temperature', 'E04 Temperatura ładowania'
+             'e05_adaptive_loop', 'E05 Pętla adaptacyjna SOH'
+             'e05_costs', 'E05 Energia i koszt układu termicznego'
+             'e05_loss_breakdown', 'E05 Składniki utraty pojemności'
+             'e05_soh_trajectories', 'E05 SOH przez 10 lat'
+             'e06_monte_carlo_madryt', 'E06 Monte Carlo, Madryt'
+             'e07_rls_identification', 'E07 Identyfikacja RLS'
+             'e08_nasa_B0005', 'E08 Dane NASA, ogniwo B0005'
+             'e09_simulink_diagram', 'E09 Schemat Simulink'
+             'e09_simulink_vs_matlab_0C', 'E09 Simulink i MATLAB przy 0°C'
+             'e10_robust_stability', 'E10 Stabilność odporna'
+             'e11_parking_protection', 'E11 Ochrona na postoju'
+             'e12_ablation', 'E12 Wkład mechanizmów'
+             'e13_service_life', 'E13 Trwałość i koszt'
+             'e14_sensitivity', 'E14 Wrażliwość na parametry'
+             'e15_fault_tolerance', 'E15 Awaria chłodzenia'
+             'e16_soh_estimation', 'E16 Pomiar SOH w BMS'
+             'e17_aging_literature', 'E17 Model starzenia z literatury'
+             'e18_module_uniformity', 'E18 Pakiet z modułów'
+             'e19_multiscale_check', 'E19 Kontrola metody wieloskalowej'
+             'e20_climate_normals', 'E20 Klimat z norm 1991-2020'
+             'e21_charging_benchmark', 'E21 Porównanie z samochodami seryjnymi'
+             'przeglad_wynikow', 'Przegląd wyników'
+             'schemat_modelu', 'Schemat modelu'
+             'schemat_ukladu', 'Schemat układu sterowania'};
+        k = find(strcmp(D(:, 1), n), 1);
+        if isempty(k), s = strrep(n, '_', ' '); else, s = D{k, 2}; end
+    end
+
+%% Elementy wspólne
+    function [side, main] = tab_frame(name)
         tb = uitab(tabs, 'Title', name);
-        gl = uigridlayout(tb, [1 2], 'ColumnWidth', {250, '1x'});
-        side = uigridlayout(gl, [14 1], 'RowHeight', [{20, 170}, repmat({20, 26}, 1, 5), {14, 36}], 'RowSpacing', 5);
-        main = uigridlayout(gl, sz);
-        if sz(1) == 3, main.RowHeight = {'1x', '1x', 150}; end
+        gl = uigridlayout(tb, [1 2], 'ColumnWidth', {255, '1x'}, 'Padding', [8 8 8 8]);
+        side = uigridlayout(gl, [16 1], 'RowHeight', [{20, 150}, repmat({20, 26}, 1, 6), {'1x', 46}], ...
+            'RowSpacing', 5, 'BackgroundColor', light);
+        main = uigridlayout(gl, [2 2]);
     end
     function h = strategy_list(p, k, v)
         uilabel(p, 'Text', 'Strategie (Ctrl, aby wybrać kilka)', 'FontWeight', 'bold');
-        h = uilistbox(p, 'Items', values(S.short, k), 'ItemsData', k, 'Multiselect', 'on', 'Value', v);
+        h = uilistbox(p, 'Items', values(S.label, k), 'ItemsData', k, 'Multiselect', 'on', 'Value', v);
     end
     function h = numeric_field(p, tx, v, l)
         uilabel(p, 'Text', tx);
@@ -115,14 +511,28 @@ app.life = tab_life();
         h = uidropdown(p, 'Items', it, 'ItemsData', d, 'Value', v);
     end
     function h = compute_button(p, f)
-        h = uibutton(p, 'Text', 'Oblicz', 'FontWeight', 'bold', 'BackgroundColor', S.navy, 'FontColor', 'w', 'ButtonPushedFcn', f);
-        h.Layout.Row = 14;
+        h = uibutton(p, 'Text', 'Oblicz', 'FontWeight', 'bold', 'FontSize', 14, 'BackgroundColor', S.navy, ...
+            'FontColor', 'w', 'ButtonPushedFcn', f);
+        h.Layout.Row = 16;
     end
-    function a = result_axes(p, tt, xl)
+    function h = action_button(p, tx, f, c)
+        h = uibutton(p, 'Text', tx, 'FontWeight', 'bold', 'FontSize', 13, 'BackgroundColor', c, 'FontColor', 'w', 'ButtonPushedFcn', f);
+    end
+    function a = four_axes(p, tt, xl)
         for k = 4:-1:1
             a(k) = uiaxes(p); a(k).Layout.Row = ceil(k/2); a(k).Layout.Column = 2 - mod(k, 2);
             title(a(k), tt{k}); xlabel(a(k), xl); hold(a(k), 'on'); grid(a(k), 'on');
         end
+    end
+    function h = kpi_tile(p, name)
+        pn = uipanel(p, 'BackgroundColor', light, 'BorderType', 'none');
+        g = uigridlayout(pn, [2 1], 'RowHeight', {16, '1x'}, 'Padding', [10 4 10 4], 'RowSpacing', 0, 'BackgroundColor', light);
+        uilabel(g, 'Text', name, 'FontColor', S.grey, 'FontSize', 11);
+        h = uilabel(g, 'Text', '-', 'FontSize', 20, 'FontWeight', 'bold', 'FontColor', S.navy);
+    end
+    function set_kpi(h, txt, ok)
+        h.Text = txt;
+        if ok, h.FontColor = S.green; else, h.FontColor = S.red; end
     end
     function plot_strategy(a, x, y, k)
         plot(a, x, y, 'Color', S.col(k), 'LineWidth', 1.8, 'DisplayName', S.short(k));
@@ -133,4 +543,72 @@ app.life = tab_life();
     function D = format_table(D)
         D(:, 2:end) = cellfun(@(x) num_pl(x, 1), D(:, 2:end), 'UniformOutput', false);
     end
+    function open_file(f)
+        if ispc, winopen(f); else, open(f); end
+    end
+    function close_app(~, ~)
+        if ~isempty(app.timer) && isvalid(app.timer), stop(app.timer); delete(app.timer); end
+        delete(app.fig);
+    end
+end
+
+%% Cyfrowy bliźniak: rysunek pakietu z przepływami ciepła
+function H = twin_init(a)
+axis(a, 'off'); hold(a, 'on'); a.XLim = [0 10]; a.YLim = [0 10]; a.DataAspectRatioMode = 'manual';
+a.DataAspectRatio = [1 1 1]; a.Toolbar.Visible = 'off'; disableDefaultInteractivity(a);
+H.amb = text(a, 5, 9.6, '', 'HorizontalAlignment', 'center', 'FontSize', 12, 'FontWeight', 'bold');
+H.surf = rectangle(a, 'Position', [0.6 3.4 6.4 5.2], 'Curvature', 0.08, 'LineWidth', 1.5);
+H.core = rectangle(a, 'Position', [1.9 4.6 3.8 2.8], 'Curvature', 0.1, 'LineWidth', 1.5);
+H.tcore = text(a, 3.8, 6.4, '', 'HorizontalAlignment', 'center', 'FontSize', 15, 'FontWeight', 'bold');
+H.tgen = text(a, 3.8, 5.3, '', 'HorizontalAlignment', 'center', 'FontSize', 11);
+H.tsurf = text(a, 3.8, 3.9, '', 'HorizontalAlignment', 'center', 'FontSize', 12, 'FontWeight', 'bold');
+H.pipe = rectangle(a, 'Position', [0.6 1.6 6.4 1.0], 'Curvature', 0.4, 'LineWidth', 1.2);
+H.tpipe = text(a, 3.8, 2.1, '', 'HorizontalAlignment', 'center', 'FontSize', 11, 'FontWeight', 'bold');
+H.mode = text(a, 3.8, 0.8, '', 'HorizontalAlignment', 'center', 'FontSize', 12, 'FontWeight', 'bold');
+rectangle(a, 'Position', [7.9 3.4 1.2 5.2], 'LineWidth', 1.5);
+H.socbar = rectangle(a, 'Position', [7.9 3.4 1.2 0.01], 'FaceColor', [0.17 0.5 0.42], 'EdgeColor', 'none');
+H.tsoc = text(a, 8.5, 2.9, '', 'HorizontalAlignment', 'center', 'FontSize', 12, 'FontWeight', 'bold');
+H.tI = text(a, 8.5, 1.9, '', 'HorizontalAlignment', 'center', 'FontSize', 11);
+H.tphi = text(a, 8.5, 1.0, '', 'HorizontalAlignment', 'center', 'FontSize', 11, 'FontWeight', 'bold');
+H.tmod = text(a, 3.8, 8.1, '', 'HorizontalAlignment', 'center', 'FontSize', 10);
+end
+
+function twin_update(H, L, k, Ta, P)
+c = @(T) temp_color(T);
+H.amb.String = sprintf('Otoczenie %s °C', num_pl(Ta, 1));
+H.core.FaceColor = c(L.Tc(k)); H.surf.FaceColor = c(L.Ts(k));
+H.tcore.String = sprintf('rdzeń %s °C', num_pl(L.Tc(k), 1));
+H.tgen.String = sprintf('ciepło %s kW', num_pl(L.Qgen(k)/1000, 2));
+H.tsurf.String = sprintf('powierzchnia %s °C', num_pl(L.Ts(k), 1));
+u = L.u(k);
+if u > 0.005
+    H.pipe.FaceColor = [0.55 0.78 0.95];
+    H.tpipe.String = sprintf('ciecz %d °C, chłodzenie %s kW', P.T_chill, num_pl(L.Qact(k)/1000, 2));
+    H.mode.String = sprintf('CHŁODZENIE u = %s', num_pl(u, 2)); H.mode.Color = [0 0.4 0.75];
+elseif u < -0.005
+    H.pipe.FaceColor = [0.98 0.72 0.5];
+    H.tpipe.String = sprintf('grzałka %s kW', num_pl(-L.Qact(k)/1000, 2));
+    H.mode.String = sprintf('GRZANIE u = %s', num_pl(u, 2)); H.mode.Color = [0.85 0.45 0.15];
+else
+    H.pipe.FaceColor = [0.9 0.9 0.9]; H.tpipe.String = 'układ termiczny wyłączony';
+    H.mode.String = 'BEZ STEROWANIA'; H.mode.Color = [0.45 0.5 0.56];
+end
+s = min(max(L.soc(k), 0), 1);
+H.socbar.Position = [7.9 3.4 1.2 max(5.2*s, 0.01)];
+H.tsoc.String = sprintf('SOC %s%%', num_pl(100*s, 0));
+H.tI.String = sprintf('%s A', num_pl(L.I(k), 0));
+H.tphi.String = sprintf('φ_{an} %s mV', num_pl(1000*L.phi(k), 0));
+if L.phi(k) < 0, H.tphi.Color = [0.75 0.18 0.16]; else, H.tphi.Color = [0.17 0.5 0.42]; end
+if L.Tc_hot(k) - L.Tc_cold(k) > 0.01
+    H.tmod.String = sprintf('moduły: najcieplejszy %s °C, najzimniejszy %s °C', num_pl(L.Tc_hot(k), 1), num_pl(L.Tc_cold(k), 1));
+else
+    H.tmod.String = '';
+end
+end
+
+function c = temp_color(T)
+x = [-20 0 15 25 32 40 50];
+C = [0.20 0.30 0.80; 0.35 0.65 0.95; 0.55 0.85 0.75; 0.80 0.92 0.55; 1.00 0.85 0.40; 0.95 0.50 0.30; 0.80 0.15 0.15];
+T = min(max(T, x(1)), x(end));
+c = interp1(x, C, T);
 end

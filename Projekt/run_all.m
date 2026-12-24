@@ -1,5 +1,5 @@
 function run_all(opts)
-%RUN_ALL  Uruchamia cały projekt: testy, eksperymenty E01 do E19 i podsumowanie.
+%RUN_ALL  Uruchamia cały projekt: testy, eksperymenty E01 do E22 i podsumowanie.
 %
 if nargin < 1, opts = struct(); end
 if ~isfield(opts, 'quick'), opts.quick = 0; end
@@ -38,6 +38,12 @@ if opts.simulink
         catch err
             warning('run_all:simulink', 'E09 pominięty, Simulink nie uruchomił się: %s', err.message);
         end
+        t = tic;
+        try
+            run_simulink_blocks(); czas('E22', t);
+        catch err
+            warning('run_all:simulink', 'E22 pominięty, Simulink nie uruchomił się: %s', err.message);
+        end
     else
         fprintf(2, 'Simulink nie jest zainstalowany, eksperyment E09 pominięty.\n');
     end
@@ -52,6 +58,8 @@ t = tic; exp16_soh_estimation();      czas('E16', t);
 t = tic; exp17_aging_literature();    czas('E17', t);
 t = tic; exp18_module_uniformity();   czas('E18', t);
 t = tic; exp19_multiscale_check();    czas('E19', t);
+t = tic; exp20_climate_normals();     czas('E20', t);
+t = tic; exp21_charging_benchmark();  czas('E21', t);
 make_overview();
 write_summary(root, ok);
 fprintf('\nGotowe w %.1f min. Podsumowanie: results/PODSUMOWANIE.md\n', toc(t_all)/60);
@@ -153,6 +161,38 @@ fprintf(fid, '\n## E19. Doby reprezentatywne i symulacja każdego dnia: SOH po 1
 for k = 1:height(V)
     fprintf(fid, '| %s | %s | %.2f%% | %.2f%% | %+.2f p.p. |\n', V.climate{k}, strrep(V.strategy{k}, '_', '-'), ...
         V.SOH_10y_representative_pct(k), V.SOH_10y_daily_pct(k), V.difference_pp(k));
+end
+C = read_result('e20_climate_comparison');
+fprintf(fid, ['\n## E20. Model klimatu na tle norm 1991-2020\n\n' ...
+    '| klimat | źródło norm | średnia roczna: normy | średnia roczna: model | RMSE średnich miesięcznych |\n|---|---|---:|---:|---:|\n']);
+for k = 1:height(C)
+    fprintf(fid, '| %s | %s | %.2f °C | %.2f °C | %.2f K |\n', C.climate{k}, C.source{k}, ...
+        C.T_mean_normals_C(k), C.T_mean_model_C(k), C.monthly_RMSE_K(k));
+end
+N = read_result('e20_lifetime_normals');
+fprintf(fid, '\n| klimat | strategia | SOH, sinusoida | SOH, normy | różnica |\n|---|---|---:|---:|---:|\n');
+for k = 1:height(N)
+    fprintf(fid, '| %s | %s | %.2f%% | %.2f%% | %+.2f p.p. |\n', N.climate{k}, strrep(N.strategy{k}, '_', '-'), ...
+        N.SOH_10y_sinus_pct(k), N.SOH_10y_normals_pct(k), N.diff_pp(k));
+end
+f22 = fullfile(root, 'results', 'e22_simulink_blocks.csv');
+if isfile(f22)
+    G = read_result('e22_simulink_blocks');
+    fprintf(fid, ['\n## E22. Model Simulink ze standardowych bloków i skrypt MATLAB\n\n' ...
+        '| strategia | otoczenie | czas: bloki i skrypt | Tc,max: bloki i skrypt | φ_min: bloki i skrypt | litowanie: bloki i skrypt |\n|---|---:|---:|---:|---:|---:|\n']);
+    for k = 1:height(G)
+        fprintf(fid, '| %s | %d °C | %.1f i %.1f min | %.2f i %.2f °C | %.1f i %.1f mV | %.1f i %.1f ppm |\n', ...
+            strrep(G.strategy{k}, '_', '-'), G.Ta_C(k), G.t_charge_blocks_min(k), G.t_charge_matlab_min(k), ...
+            G.Tc_max_blocks_C(k), G.Tc_max_matlab_C(k), G.phi_min_blocks_mV(k), G.phi_min_matlab_mV(k), ...
+            G.Q_pl_blocks_ppm(k), G.Q_pl_matlab_ppm(k));
+    end
+end
+B = read_result('e21_charging_benchmark');
+fprintf(fid, ['\n## E21. Szybkie ładowanie od 10 do 80%% przy 25°C na tle samochodów seryjnych\n\n' ...
+    'Dane samochodów: szacunki EV Database.\n\n| pojazd | pojemność użytkowa | czas | moc średnia | średni C-rate |\n|---|---:|---:|---:|---:|\n']);
+for k = 1:height(B)
+    fprintf(fid, '| %s | %.1f kWh | %.1f min | %.0f kW | %.2fC |\n', B.vehicle{k}, B.usable_kWh(k), ...
+        B.t_10_80_min(k), B.P_avg_10_80_kW(k), B.C_avg(k));
 end
 clear cleaner
 decimal_commas(fullfile(root, 'results', 'PODSUMOWANIE.md'));

@@ -232,6 +232,8 @@ Klimaty (sinusoida roczna i dobowa, przybliżenie średnich klimatycznych):
 | Madryt | 15°C | 5,5°C | 24,5°C | ±7 K |
 | Dubaj | 28°C | 19,5°C | 36,5°C | ±6 K |
 
+Drugi wariant klimatu, `climate_profile(nazwa, 'normy')`, korzysta z norm klimatycznych 1991–2020: średniej dobowej oraz średniego maksimum i minimum w każdym miesiącu. Średnia i amplituda dobowa (połowa różnicy maksimum i minimum) są interpolowane liniowo między środkami miesięcy (`climate_mean.m`). Źródła: IMGW-PIB (Opole), AEMET (Madryt, stacja Retiro), NOAA (Dubaj, lotnisko międzynarodowe). Średnie roczne z norm wynoszą 9,6°C, 15,4°C i 28,5°C. E20 sprawdza, jak różnica między sinusoidą a normami zmienia wyniki.
+
 ---
 
 ## 6. Wyniki
@@ -367,7 +369,7 @@ Najlepiej na danych testowych wypada model liniowy (z = 1). Dopasowany wykładni
 
 ### E09. Simulink i MATLAB
 
-Model `simulink/btms_life_simulink.slx` buduje skrypt `build_btms_simulink.m`. Harmonogram GS to standardowy blok *1-D Lookup Table*. Bloki MATLAB Function wywołują te same funkcje co skrypty. Sesja LIFE przy 0°C: Simulink i MATLAB wykonują po 1544 kroki. Największe różnice wynoszą |ΔT_c| = 5,0·10⁻⁷ K, |ΔT_s| = 7,5·10⁻⁷ K i |Δu| = 7,4·10⁻⁷. Prąd i SOC są identyczne. Czas ładowania: 25,7 min w obu narzędziach. Różnice wynikają tylko z interpolacji tablicy GS i są pomijalne.
+Model `simulink/btms_life_simulink.slx` buduje skrypt `build_btms_simulink.m`. Harmonogram GS to standardowy blok *1-D Lookup Table*. Bloki MATLAB Function wywołują te same funkcje co skrypty. Sesja LIFE przy 0°C: Simulink i MATLAB wykonują po 1544 kroki. Największe różnice wynoszą |ΔT_c| = 5,0·10⁻⁷ K, |ΔT_s| = 7,5·10⁻⁷ K i |Δu| = 7,4·10⁻⁷. Prąd i SOC są identyczne. Czas ładowania: 25,7 min w obu narzędziach. Różnice wynikają tylko z interpolacji tablicy GS i są pomijalne. Drugi model Simulinka, zbudowany wyłącznie ze standardowych bloków, opisuje E22.
 
 ![Simulink](../figures/e09_simulink_diagram.png)
 ![Simulink i MATLAB](../figures/e09_simulink_vs_matlab_0C.png)
@@ -578,6 +580,77 @@ Błąd metody wieloskalowej nie przekracza 0,09 p.p. Energia układu termicznego
 
 ![Metoda wieloskalowa](../figures/e19_multiscale_check.png)
 
+### E20. Model klimatu na tle norm 1991–2020
+
+Sinusoida z rozdziału 5.2 jest przybliżeniem. E20 porównuje ją z normami klimatycznymi 1991–2020 i powtarza symulację 10 lat z temperaturą z norm.
+
+| Klimat | Źródło norm | Średnia roczna: normy | Średnia roczna: model | RMSE średnich miesięcznych | Amplituda dobowa: model i normy |
+|---|---|---:|---:|---:|---:|
+| Opole | IMGW-PIB, Opole | 9,57°C | 8,45°C | 1,19 K | 5,0 i 4,6 K |
+| Madryt | AEMET, Madrid Retiro | 15,42°C | 14,96°C | 1,31 K | 7,0 i 5,0 K |
+| Dubaj | NOAA, Dubai International Airport | 28,48°C | 27,96°C | 1,13 K | 6,0 i 5,2 K |
+
+Sinusoida jest w Opolu o około 1,1 K za zimna, w Madrycie zaniża lato o 1,7 K, a w Dubaju lekko zawyża lipiec i zaniża jesień. Amplituda dobowa modelu jest większa niż w normach, najbardziej w Madrycie.
+
+| SOH po 10 latach | sinusoida | normy 1991–2020 | różnica | energia BTMS: sinusoida i normy |
+|---|---:|---:|---:|---:|
+| Opole, STD-90 | 87,33% | 87,27% | −0,06 p.p. | 2 i 2 kWh/rok |
+| Opole, LIFE-PRO | 89,09% | 88,63% | −0,46 p.p. | 19 i 18 kWh/rok |
+| Madryt, STD-90 | 83,44% | 83,28% | −0,15 p.p. | 3 i 4 kWh/rok |
+| Madryt, LIFE-PRO | 85,57% | 85,25% | −0,32 p.p. | 16 i 15 kWh/rok |
+| Dubaj, STD-90 | 68,82% | 68,37% | −0,45 p.p. | 31 i 29 kWh/rok |
+| Dubaj, LIFE-ADAPT | 80,50% | 80,34% | −0,16 p.p. | 417 i 438 kWh/rok |
+| Dubaj, LIFE-PRO | 81,52% | 81,28% | −0,25 p.p. | 458 i 478 kWh/rok |
+
+LIFE-ADAPT ma w Opolu i Madrycie ten sam wynik co LIFE-PRO. Klimat z norm obniża SOH najwyżej o 0,46 p.p., bo jest nieco cieplejszy. LIFE-PRO spełnia wymaganie 80% we wszystkich klimatach także z normami. W Dubaju pętla adaptacyjna kompensuje cieplejszy klimat większą energią chłodzenia, dlatego spadek SOH jest tam mniejszy niż przy STD-90. Wnioski projektu nie zależą od modelu klimatu.
+
+![Klimat z norm](../figures/e20_climate_normals.png)
+
+### E21. Szybkie ładowanie na tle samochodów seryjnych
+
+Ładowanie od 10 do 80% SOC przy 25°C, pakiet w temperaturze otoczenia, bez dojazdu. Dane samochodów pochodzą z EV Database. Są to szacunki dla warunków optymalnych, a nie pomiary tego projektu.
+
+| Pojazd | Pojemność użytkowa | Czas 10–80% | Moc średnia | Moc największa | Średni C-rate |
+|---|---:|---:|---:|---:|---:|
+| model, STD-90 | 60,5 kWh | 26,2 min | 104 kW | 116 kW | 1,72C |
+| model, LIFE | 60,5 kWh | 24,5 min | 111 kW | 119 kW | 1,84C |
+| MG4 Electric 64 kWh (NMC) | 61,7 kWh | 25 min | 107 kW | 142 kW | 1,73C |
+| CUPRA Born 58 kWh (NMC) | 58,0 kWh | 34 min | 75 kW | 124 kW | 1,29C |
+| Tesla Model 3 RWD 2025 (LFP) | 60,0 kWh | 24 min | 110 kW | 175 kW | 1,83C |
+
+Czas i średnia moc ładowania modelu mieszczą się w zakresie samochodów seryjnych z baterią podobnej wielkości. Największa moc modelu jest mniejsza, bo prąd ładowarki ograniczono do 300 A. STD-90 zmniejsza prąd od 70% SOC według profilu z wykładu. LIFE utrzymuje pełny prąd do 80%, bo przy 25°C limit potencjału anody pozwala na 1,85C. Model nie jest więc ani zbyt optymistyczny, ani zbyt ostrożny.
+
+![Samochody seryjne](../figures/e21_charging_benchmark.png)
+
+### E22. Model Simulink ze standardowych bloków
+
+Model `simulink/btms_bloki.slx` buduje skrypt `build_btms_blocks.m`. Model nie zawiera bloków MATLAB Function. Każde równanie jest złożone ze standardowych bloków: Integrator, Gain, Sum, Product, Math Function, MinMax, Saturation, Switch, 1-D Lookup Table, Compare To Constant i Logical Operator. Stan obiektu, czyli T_c, T_s, SOC, V_1, estymata T̂_c i stan integratora regulatora, całkują bloki Integrator w czasie ciągłym (solver ode45). Charakterystyki nieliniowe, czyli OCV, potencjał anody, zależność rezystancji od temperatury według prawa Arrheniusa i harmonogram GS, są tablicami 1-D Lookup Table na gęstej siatce (`btms_blocks_params.m`).
+
+| Podsystem | Bloki | Równanie |
+|---|---|---|
+| Regulator prądu ładowania | Lookup Table, Product, MinMax, Switch | I = min(I_ładowarki, I_profil, I_term, I_tablica, I_anoda, I_CV) |
+| Regulator temperatury GS-PI | Lookup Table k(ρ), Product, Sum, Saturation, logika anti-windup, Switch grzania | u = sat(K_p e + z + FF), ż = K_i e, gdy brak nasycenia |
+| Pakiet 96s50p | Integrator, Gain, Product, MinMax, Saturation | model 1RC, φ_an = U_an − I R_an, chłodzenie i grzanie, dwa węzły cieplne |
+| Obserwator Tc | Integrator, Product, Gain | C_c dT̂_c/dt = Q̂_gen − G_cs (T̂_c − T_s) |
+| Wskaźniki | Integrator, Product | energia układu termicznego, trwała utrata pojemności przez litowanie |
+| Rezystancje (w trzech podsystemach) | Lookup Table, Product, Gain, Bias | R = R_ref f_T(T) (1 + 0,2 (0,5 − SOC)) (1 + 2,5 (1 − SOH)) |
+
+Skrypt MATLAB całkuje niejawną metodą Eulera z krokiem 1 s, a model blokowy solverem o zmiennym kroku. Są to więc dwie niezależne implementacje tych samych równań. Sesje od 20 do 80% SOC bez dojazdu:
+
+| Sesja | Czas: bloki i skrypt | T_c,max: bloki i skrypt | φ_min: bloki i skrypt | Litowanie: bloki i skrypt |
+|---|---:|---:|---:|---:|
+| LIFE, 0°C | 25,7 i 25,7 min | 31,39 i 31,39°C | 14,3 i 14,3 mV | 0 i 0 ppm |
+| LIFE, 25°C | 21,0 i 21,0 min | 32,16 i 32,16°C | 52,6 i 52,7 mV | 0 i 0 ppm |
+| LIFE, 35°C | 21,0 i 21,0 min | 35,13 i 35,13°C | 51,0 i 51,1 mV | 0 i 0 ppm |
+| STD-90, 0°C | 67,4 i 67,5 min | 15,00 i 15,00°C | −8,0 i −8,0 mV | 40,0 i 39,9 ppm |
+
+Czas ładowania różni się najwyżej o 0,1 min, temperatura rdzenia o mniej niż 0,01 K, a potencjał anody o 0,1 mV. Model blokowy potwierdza więc równania obiektu i regulatorów niezależnie od skryptu. Model otwiera polecenie `open_system('simulink/btms_bloki.slx')`. Przycisk Run sam przygotowuje parametry dla LIFE przy 0°C. Inną sesję ustawia `btms_blocks_params(Ta, strategia)`.
+
+![Model blokowy](../figures/e22_simulink_bloki.png)
+![Podsystem Pakiet 96s50p](../figures/e22_simulink_pakiet.png)
+![Podsystem Regulator temperatury GS-PI](../figures/e22_simulink_regulator.png)
+![Bloki i skrypt](../figures/e22_simulink_blocks.png)
+
 ### Testy poprawności (`run_tests`)
 
 | test | wynik | wartość |
@@ -606,6 +679,8 @@ Błąd metody wieloskalowej nie przekracza 0,09 p.p. Energia układu termicznego
 | T22 4 moduły bez gradientu równe modelowi skupionemu | OK | różnica SOH 1,3·10⁻¹³ |
 | T23 rewersja przepływu co 120 s zmniejsza różnicę temperatur modułów | OK | 2,50 K i 0,76 K |
 | T24 metoda wieloskalowa, różnica SOH po roku poniżej 0,2 p.p. | OK | 0,059 p.p. |
+| T25 klimat z norm 1991-2020 w środkach miesięcy, sinusoida bez zmian | OK | 0 K |
+| T26 gain scheduling, ta sama pulsacja odcięcia dla ρ 6, 10 i 17 K | OK | rozrzut 0 |
 
 ---
 
@@ -632,7 +707,9 @@ Granice wyniku: czujnik prądu zawyżający o 2% obniża SOH LIFE-ADAPT w Dubaju
 | stabilność odporna | wspólna funkcja Lapunowa dla 952 wariantów | gwarantowany zanik 1,41·10⁻⁴ 1/s dla PI i 1,05·10⁻⁴ 1/s dla GS (E10) |
 | sterowanie ślizgowe | chłodzenie po awarii | najwyższa T_c,max 39,5°C w 200 awariach (E15) |
 | analiza niepewności | Monte Carlo i wrażliwość | E06, E14, E16, E17 |
-| weryfikacja modelu | pakiet z modułów, symulacja każdego dnia | błąd modelu skupionego do 0,2 p.p. (E18), metody wieloskalowej do 0,09 p.p. (E19) |
+| weryfikacja modelu | pakiet z modułów, symulacja każdego dnia, normy klimatyczne | błąd modelu skupionego do 0,2 p.p. (E18), metody wieloskalowej do 0,09 p.p. (E19), modelu klimatu do 0,46 p.p. (E20) |
+| dwie implementacje | Simulink ze standardowych bloków i skrypt MATLAB | czas ładowania do 0,1 min, T_c,max do 0,01 K (E22) |
+| porównanie z praktyką | czas szybkiego ładowania samochodów seryjnych | 24,5 min od 10 do 80% przy 25°C, samochody od 24 do 34 min (E21) |
 
 ## 9. Ograniczenia
 
@@ -640,7 +717,7 @@ Granice wyniku: czujnik prądu zawyżający o 2% obniża SOH LIFE-ADAPT w Dubaju
 - Pakiet modelujemy jako jedno „średnie” ogniwo. Gradient temperatury wzdłuż obiegu cieczy i rozrzut pojemności modułów bada E18. Model pomija gradient wewnątrz modułu i rozrzut rezystancji ogniw.
 - Litowanie opisuje model progowy (potencjał anody z ECM), a nie elektrochemiczny model P2D.
 - Przy ładowaniu energię układu termicznego pokrywa ładowarka i nie obciąża ona SOC. W jeździe i przy chłodzeniu postojowym LIFE-PRO pobiera ją bateria.
-- Klimat to sinusoida: bez pogody, nasłonecznienia i parkowania w garażu. Każdy miesiąc reprezentują dwa typowe dni: roboczy i w trasie. Symulacja każdego dnia zmienia wynik o mniej niż 0,1 p.p. (E19).
+- Klimat to sinusoida albo średnie miesięczne z norm 1991–2020: bez pogody, nasłonecznienia i parkowania w garażu. Zamiana sinusoidy na normy zmienia SOH o najwyżej 0,46 p.p. (E20). Każdy miesiąc reprezentują dwa typowe dni: roboczy i w trasie. Symulacja każdego dnia zmienia wynik o mniej niż 0,1 p.p. (E19).
 - Pętla SOH w E05 do E15 dostaje pomiar pojemności jako wartość prawdziwą z szumem 0,5 p.p. Pomiar z ładunku i OCV, wraz z błędem czujnika prądu, bada E16. Model pomiaru pomija histerezę OCV i niepełną relaksację napięcia po postoju.
 - Poziom starzenia kalendarzowego wynosi 0,62 wartości modelu Schmalstiega i in. (2014). Przy starzeniu jak w źródle cel 80% w Dubaju nie jest osiągalny żadną z badanych strategii (E17).
 
@@ -651,10 +728,10 @@ Granice wyniku: czujnik prądu zawyżający o 2% obniża SOH LIFE-ADAPT w Dubaju
 ```
 Projekt/
 ├── start_here.m              menu
-├── run_all.m                 testy, E01–E19, results/PODSUMOWANIE.md
+├── run_all.m                 testy, E01–E22, results/PODSUMOWANIE.md
 ├── URUCHOM.bat               otwiera MATLAB i przewodnik
 ├── przewodnik.m              cały projekt krok po kroku
-├── panel.m                   interaktywny panel
+├── panel.m                   BTMS Studio, interaktywna aplikacja (dodatek)
 ├── bms_setup.m               ścieżki
 ├── config/   bms_params.m, bms_derive.m      parametry ([W]/[L]/[Z])
 ├── model/    pack_step.m                     ECM 1RC + termika (niejawny Euler)
@@ -666,19 +743,35 @@ Projekt/
 │             charge_controller.m             warstwowy limit prądu
 │             strategy_config.m, apply_lambda.m
 │             soh_supervisor.m, soh_reference.m   RLS + PI budżetu zdrowia
+│             thermal_loop.m                  pętla chłodzenia zlinearyzowana, L(jω), skok zakłócenia
 │             capacity_estimator.m            pomiar pojemności z ładunku i OCV
 ├── sim/      bms_step.m                      krok układu zamkniętego
 │             simulate_session.m, simulate_day.m, simulate_lifetime.m, simulate_fault.m
-│             climate_profile.m, ambient_temp.m, init_state.m
-├── experiments/ exp01 … exp08, exp10 … exp19, make_overview.m, make_diagrams.m, perturb_params.m
+│             climate_profile.m, climate_mean.m, ambient_temp.m, init_state.m
+├── experiments/ exp01 … exp08, exp10 … exp21, make_overview.m, make_diagrams.m, perturb_params.m
 ├── lab/      lab1 do lab5, ćwiczenia laboratoryjne (opis: LABORATORIUM.md)
-├── simulink/ build_btms_simulink.m, run_simulink_validation.m, btms_life_simulink.slx
+├── simulink/ build_btms_simulink.m, run_simulink_validation.m, btms_life_simulink.slx   E09, bloki MATLAB Function
+│             build_btms_blocks.m, btms_blocks_params.m, run_simulink_blocks.m, btms_bloki.slx   E22, standardowe bloki
 ├── tests/    run_tests.m
 ├── utils/    lin_interp.m, plot_style.m, save_fig.m, save_csv.m, num_pl.m, tern.m
 ├── data/     B0005.mat (NASA)
 ├── results/  *.csv, e05_lifetime.mat, PODSUMOWANIE.md
 └── figures/  *.png
 ```
+
+### Aplikacja BTMS Studio (`panel`)
+
+Polecenie `panel` otwiera aplikację z siedmioma zakładkami. Każda zakładka liczy wyniki tymi samymi funkcjami co eksperymenty.
+
+| Zakładka | Zawartość |
+|---|---|
+| Projekt | wymagania i ich spełnienie, tabela SOH z E05, schemat układu, uruchomienie testów, odnośniki do dokumentacji i wyników |
+| Szybkie ładowanie | sesja DC dla wybranych strategii, temperatury, SOC i wariantu pakietu. Wskaźniki, przebiegi i cyfrowy bliźniak pakietu: rdzeń, powierzchnia, ciecz, SOC, prąd i potencjał anody. Suwak i przycisk „Odtwórz” przewijają sesję w czasie |
+| Doba | 24 godziny użytkowania w wybranym klimacie, miesiącu i rodzaju dnia, klimat z sinusoidy albo z norm |
+| 10 lat | eksploatacja z pętlą SOH: SOH, poziom ochrony λ, docelowy SOC, energia układu termicznego. Przebieg dzienny, liczba szybkich ładowań, horyzont i model klimatu do wyboru |
+| Regulator GS | suwak punktu pracy ρ, moduł L(jω), odpowiedź na skok strat 1 kW, nastawy, pulsacja odcięcia i zapas fazy dla PI i GS |
+| Anoda | mapa bezpiecznego prądu w funkcji temperatury i SOC, potencjał anody w funkcji prądu, suwaki temperatury i SOC, wybór SOH |
+| Wyniki | wszystkie wykresy z folderu `figures` z opisami |
 
 ---
 
@@ -699,3 +792,7 @@ Projekt/
 13. Su B., Ke X., Yuan C., *Electrochemical modeling of calendar capacity loss of nickel-manganese-cobalt (NMC)-graphite lithium ion batteries*, arXiv:2103.02166 (2021).
 14. Geotab, *How long do electric car batteries last? What analyzing 10,000 EVs tells us*, geotab.com/blog/ev-battery-study, 2024, oraz *Updated analysis finds average battery degradation of 2.3% per year*, komunikat prasowy, styczeń 2026.
 15. Mahamud R., Park C., *Reciprocating air flow for Li-ion battery thermal management to improve temperature uniformity*, J. Power Sources 196(13) (2011) 5685–5696.
+16. IMGW-PIB, normy klimatyczne 1991–2020, stacja Opole. Wartości z tabeli *Climate data for Opole*, en.wikipedia.org/wiki/Opole, dostęp 24.12.2026.
+17. AEMET, *Valores climatológicos normales 1991–2020*, stacja Madrid Retiro. Wartości z tabeli *Climate data for Madrid*, en.wikipedia.org/wiki/Madrid, dostęp 24.12.2026.
+18. NOAA, *Climate normals 1991–2020*, Dubai International Airport. Wartości z tabeli *Climate data for Dubai*, en.wikipedia.org/wiki/Climate_of_Dubai, dostęp 24.12.2026.
+19. EV Database, karty pojazdów MG4 Electric 64 kWh, CUPRA Born 150 kW 58 kWh, Tesla Model 3 RWD (2025): pojemność użytkowa, moc i czas ładowania od 10 do 80%, ev-database.org, dostęp 24.12.2026.
