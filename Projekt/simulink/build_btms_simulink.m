@@ -97,10 +97,10 @@ add_matlab_function(model, 'Starzenie', ...
 
 %% Zatrzymanie po osiągnięciu SOC docelowego
 add_block('simulink/Signal Routing/Selector', [model '/SOC'], 'IndexMode', 'One-based', ...
-    'Indices', '3', 'InputPortWidth', '4', 'Position', [1240 560 1280 590]);
+    'Indices', '3', 'InputPortWidth', '4', 'Position', [1240 620 1280 650]);
 add_block('simulink/Logic and Bit Operations/Compare To Constant', [model '/SOC >= cel'], ...
-    'relop', '>=', 'const', 'simp.soc_target - 1e-4', 'Position', [1310 560 1380 590]);
-add_block('simulink/Sinks/Stop Simulation', [model '/Stop'], 'Position', [1410 560 1440 590]);
+    'relop', '>=', 'const', 'simp.soc_target - 1e-4', 'Position', [1310 620 1380 650]);
+add_block('simulink/Sinks/Stop Simulation', [model '/Stop'], 'Position', [1410 620 1440 650]);
 
 %% Zapis i podgląd
 add_to_workspace(model, 'log_x', [1300 40 1360 70]);

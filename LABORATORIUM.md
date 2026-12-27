@@ -12,7 +12,7 @@ Pięć ćwiczeń w folderze `Projekt/lab/`. Każde ćwiczenie jest skryptem MATL
 | 2 | `lab2_regulator_pi_gs.m` | regulatory PI i GS w trzech temperaturach, harmonogram Kp(ρ), pulsacja odcięcia | **sterowanie adaptacyjne (gain scheduling)** |
 | 3 | `lab3_ladowanie_i_anoda.m` | ładowanie CC-CV, limit prądu z potencjału anody, podgrzewanie, aktywne ograniczenia | sterowanie z ograniczeniami, nadzór |
 | 4 | `lab4_trwalosc_10_lat.m` | 10 lat eksploatacji, pętla SOH (RLS i PI), wpływ klimatu | **adaptacja z estymacją (RLS), odporność** |
-| 5 | `lab5_simulink.m` | model blokowy Simulink, blok Scope, porównanie ze skryptem | implementacja w Simulinku |
+| 5 | `lab5_simulink.m` | dwa modele Simulink (bloki MATLAB Function i same standardowe bloki), blok Scope, porównanie ze skryptem | implementacja w Simulinku |
 
 ## Lab 1. Model obiektu
 
@@ -97,16 +97,18 @@ LIFE_PRO   SOH po 10 latach  81.5%, straty: kalendarzowe 10.7, cykliczne  7.8, l
 
 ## Lab 5. Simulink
 
-**Przebieg:** budowa modelu `btms_life_simulink.slx` (bloki MATLAB Function, harmonogram GS jako 1-D Lookup Table, stany w blokach Unit Delay), symulacja i porównanie ze skryptem.
+**Przebieg:** sekcje 1 do 4 budują model `btms_life_simulink.slx` (bloki MATLAB Function, harmonogram GS jako 1-D Lookup Table, stany w blokach Unit Delay) i porównują go ze skryptem. Sekcja 5 uruchamia model `btms_bloki.slx` zbudowany wyłącznie ze standardowych bloków (Integrator, Gain, Sum, Product, MinMax, Saturation, Switch, Memory, Lookup Table), całkowany w czasie ciągłym solverem ode45. Wywołanie `btms_blocks_params(Ta, 'LIFE', 1, 0)` ustawia sesję bez dojazdu, tak jak w skrypcie z sekcji 4. Czwarty argument to czas jazdy do ładowarki w sekundach (domyślnie 900).
 
 **Wynik w Command Window:**
 
 ```
 Simulink: 1544 kroków, 25.7 min, Tc,max = 31.39 °C
 MATLAB:   25.7 min, Tc,max = 31.39 °C, największa różnica Tc = 5.0e-07 K
+Bloki:    25.7 min, Tc,max = 31.39 °C, phi_min = 14.3 mV
+MATLAB:   25.7 min, Tc,max = 31.39 °C, phi_min = 14.3 mV
 ```
 
-**Wniosek:** model blokowy i skrypt dają te same przebiegi. Różnica rzędu 10⁻⁷ K wynika wyłącznie z interpolacji tablicy harmonogramu.
+**Wniosek:** oba modele i skrypt dają te same przebiegi. Różnica rzędu 10⁻⁷ K w pierwszym modelu wynika wyłącznie z interpolacji tablicy harmonogramu. Model ze standardowych bloków jest niezależną implementacją równań z innym solverem, a mimo to czas ładowania i temperatura rdzenia są zgodne co do 0,1 min i 0,01 K. Zadania Z4 do Z6 dotyczą tego modelu: litowanie przy strategii STD-90, wpływ anti-windupu oraz sesja z 15-minutowym dojazdem przy −10°C, odczytana z bloków Display (czas ładowania, T_c,max, utrata pojemności, wskaźnik wymagania 4).
 
 ## Sprawozdanie
 

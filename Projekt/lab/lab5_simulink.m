@@ -1,8 +1,10 @@
-%% LAB 5. Model Simulink: szybkie ładowanie ze strategią LIFE
+%% LAB 5. Modele Simulink: szybkie ładowanie ze strategią LIFE
 % Sterowanie adaptacyjne i odporne, BTMS. Karol Fabianek, Paweł Fortuna
 %
-% Cel: zbudować i uruchomić model blokowy, obejrzeć sygnały w bloku Scope
-% i porównać wynik ze skryptem MATLAB. Laboratorium wymaga Simulinka.
+% Cel: uruchomić dwa modele Simulink, obejrzeć sygnały w blokach Scope
+% i porównać wyniki ze skryptem MATLAB. Laboratorium wymaga Simulinka.
+% Model btms_life_simulink używa bloków MATLAB Function (sekcje 1 do 4).
+% Model btms_bloki składa się wyłącznie ze standardowych bloków (sekcja 5).
 % Pierwsza kompilacja modelu trwa dłużej niż kolejne uruchomienia.
 
 %% 1. Przygotowanie i budowa modelu
@@ -37,8 +39,27 @@ figure; plot((1:size(x, 1))/60, x(:, 1), lg.t/60, lg.Tc, '--', 'LineWidth', 1.5)
 xlabel('Czas [min]'); ylabel('Temperatura rdzenia [°C]'); legend('Simulink', 'MATLAB');
 title('Temperatura rdzenia w modelu Simulink i w skrypcie MATLAB');
 
+%% 5. Model ze standardowych bloków (bez MATLAB Function)
+if ~exist(fullfile('simulink', 'btms_bloki.slx'), 'file'), build_btms_blocks(); end
+btms_blocks_params(Ta, 'LIFE', 1, 0);      % P i sb w przestrzeni roboczej, bez dojazdu (drive_s = 0)
+if usejava('desktop'), open_system(fullfile('simulink', 'btms_bloki.slx')); else, load_system(fullfile('simulink', 'btms_bloki.slx')); end
+% Dwuklik na podsystemie "Pakiet 96s50p" albo "Regulator temperatury GS-PI" pokazuje bloki w środku.
+sb_out = sim('btms_bloki');
+fprintf('Bloki:    %.1f min, Tc,max = %.2f °C, phi_min = %.1f mV\n', sb_out.log_t(end)/60, max(sb_out.log_Tc), 1000*min(sb_out.log_phi(sb_out.log_I > 1)));
+fprintf('MATLAB:   %.1f min, Tc,max = %.2f °C, phi_min = %.1f mV\n', r.t_charge_min, r.Tc_max, r.phi_min_mV);
+figure; plot(sb_out.log_t/60, sb_out.log_Tc, lg.t/60, lg.Tc, '--', 'LineWidth', 1.5); grid on
+xlabel('Czas [min]'); ylabel('Temperatura rdzenia [°C]'); legend('Simulink z bloków', 'MATLAB');
+title('Model ze standardowych bloków i skrypt MATLAB');
+
 %% ZADANIA
 % Z1. W bloku "Harmonogram GS k(rho)" ustaw tablicę samych jedynek (simp.gs_k_tab(:) = 1).
 %     Otrzymuje się zwykły regulator PI. Porównaj Tc,max przy Ta = 25°C.
 % Z2. Zmień Ta na -10. Ile trwa ładowanie i dlaczego prąd na początku jest mniejszy?
 % Z3. Dodaj blok Scope na wyjściu bloku "Regulator ładowania CC-CV" i obejrzyj fazę CV na końcu ładowania.
+% Z4. W modelu btms_bloki wywołaj btms_blocks_params(0, 'STD_90') i uruchom symulację.
+%     Odczytaj w Scope "Prąd i potencjał anody", kiedy potencjał anody spada poniżej zera.
+% Z5. W podsystemie "Regulator temperatury GS-PI" odłącz blok AND anti-windupu (wejście
+%     integratora stale włączone). Porównaj Tc,max przy Ta = 35°C z modelem oryginalnym.
+% Z6. Wywołaj btms_blocks_params(-10, 'LIFE', 1, 900): 15 min jazdy z podgrzewaniem przed ładowaniem.
+%     Odczytaj z bloków Display czas ładowania, Tc,max i utratę pojemności w sesji.
+%     Powtórz dla 'STD_90' i porównaj wskazanie bloku "Wymaganie 4".
