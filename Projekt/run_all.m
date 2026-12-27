@@ -1,5 +1,5 @@
 function run_all(opts)
-%RUN_ALL  Uruchamia cały projekt: testy, eksperymenty E01 do E22 i podsumowanie.
+%RUN_ALL  Uruchamia cały projekt: testy, eksperymenty E01 do E23 i podsumowanie.
 %
 if nargin < 1, opts = struct(); end
 if ~isfield(opts, 'quick'), opts.quick = 0; end
@@ -60,7 +60,9 @@ t = tic; exp18_module_uniformity();   czas('E18', t);
 t = tic; exp19_multiscale_check();    czas('E19', t);
 t = tic; exp20_climate_normals();     czas('E20', t);
 t = tic; exp21_charging_benchmark();  czas('E21', t);
+t = tic; exp23_charging_pareto();     czas('E23', t);
 make_overview();
+make_requirements();
 write_summary(root, ok);
 fprintf('\nGotowe w %.1f min. Podsumowanie: results/PODSUMOWANIE.md\n', toc(t_all)/60);
 end
@@ -179,13 +181,42 @@ f22 = fullfile(root, 'results', 'e22_simulink_blocks.csv');
 if isfile(f22)
     G = read_result('e22_simulink_blocks');
     fprintf(fid, ['\n## E22. Model Simulink ze standardowych bloków i skrypt MATLAB\n\n' ...
-        '| strategia | otoczenie | czas: bloki i skrypt | Tc,max: bloki i skrypt | φ_min: bloki i skrypt | litowanie: bloki i skrypt |\n|---|---:|---:|---:|---:|---:|\n']);
+        '| strategia | otoczenie | dojazd | czas: bloki i skrypt | Tc,max: bloki i skrypt | φ_min: bloki i skrypt | litowanie: bloki i skrypt | utrata w sesji: bloki i skrypt |\n|---|---:|---:|---:|---:|---:|---:|---:|\n']);
     for k = 1:height(G)
-        fprintf(fid, '| %s | %d °C | %.1f i %.1f min | %.2f i %.2f °C | %.1f i %.1f mV | %.1f i %.1f ppm |\n', ...
-            strrep(G.strategy{k}, '_', '-'), G.Ta_C(k), G.t_charge_blocks_min(k), G.t_charge_matlab_min(k), ...
+        fprintf(fid, '| %s | %d °C | %d min | %.2f i %.2f min | %.2f i %.2f °C | %.1f i %.1f mV | %.1f i %.1f ppm | %.1f i %.1f ppm |\n', ...
+            strrep(G.strategy{k}, '_', '-'), G.Ta_C(k), G.drive_min(k), G.t_charge_blocks_min(k), G.t_charge_matlab_min(k), ...
             G.Tc_max_blocks_C(k), G.Tc_max_matlab_C(k), G.phi_min_blocks_mV(k), G.phi_min_matlab_mV(k), ...
-            G.Q_pl_blocks_ppm(k), G.Q_pl_matlab_ppm(k));
+            G.Q_pl_blocks_ppm(k), G.Q_pl_matlab_ppm(k), G.dQ_blocks_ppm(k), G.dQ_matlab_ppm(k));
     end
+end
+Z = read_result('e23_pareto_summary');
+fprintf(fid, ['\n## E23. Front Pareto parametrów szybkiego ładowania (dojazd 15 min, od 20 do 80%% SOC)\n\n' ...
+    'Siatka 144 nastaw: limit prądu, margines potencjału anody, Tref ładowania, podgrzewanie przed ładowaniem.\n\n' ...
+    '| otoczenie | dopuszczalne | LIFE: czas i utrata | front przy czasie LIFE | STD-90: czas, utrata, litowanie |\n|---:|---:|---:|---:|---:|\n']);
+for k = 1:height(Z)
+    fprintf(fid, '| %d °C | %d z %d | %.1f min, %.0f ppm | %.0f ppm | %.1f min, %.0f ppm, %.0f ppm |\n', Z.Ta_C(k), ...
+        Z.n_feasible(k), Z.n_grid(k), Z.LIFE_t_min(k), Z.LIFE_dQ_ppm(k), Z.front_dQ_at_LIFE_t_ppm(k), ...
+        Z.STD90_t_min(k), Z.STD90_dQ_ppm(k), Z.STD90_plating_ppm(k));
+end
+Lt = read_result('e23_tuned_lifetime');
+fprintf(fid, '\n| klimat | LIFE-PRO | LIFE-PRO z nastawami z frontu | różnica | energia układu termicznego |\n|---|---:|---:|---:|---:|\n');
+for k = 1:height(Lt)
+    fprintf(fid, '| %s | %.2f%% | %.2f%% | %+.2f p.p. | %.0f i %.0f kWh/rok |\n', Lt.climate{k}, Lt.SOH_10y_LIFE_PRO_pct(k), ...
+        Lt.SOH_10y_tuned_pct(k), Lt.diff_pp(k), Lt.E_thermal_LIFE_PRO_kWh_per_year(k), Lt.E_thermal_tuned_kWh_per_year(k));
+end
+R = read_result('requirements_matrix');
+fprintf(fid, ['\n## Macierz wymagań (10 lat)\n\n' ...
+    'W1: SOH ≥ 80%%. W2: czas do 80%% SOH ≥ 10 lat. W3: strata z litowania < 0,05 p.p. W4: T_c,max < 40 °C.\n\n' ...
+    '| strategia | Opole | Madryt | Dubaj |\n|---|---|---|---|\n']);
+us = unique(R.strategy, 'stable');
+for k = 1:numel(us)
+    cells = cell(1, 3); cl = {'opole', 'madryt', 'dubaj'};
+    for c = 1:3
+        r = R(strcmp(R.strategy, us{k}) & strcmp(R.climate, cl{c}), :);
+        f = logical([r.W1 r.W2 r.W3 r.W4]); w = {'W1', 'W2', 'W3', 'W4'};
+        if all(f), cells{c} = 'spełnione'; else, cells{c} = ['niespełnione: ' strjoin(w(~f), ', ')]; end
+    end
+    fprintf(fid, '| %s | %s | %s | %s |\n', strrep(us{k}, '_', '-'), cells{:});
 end
 B = read_result('e21_charging_benchmark');
 fprintf(fid, ['\n## E21. Szybkie ładowanie od 10 do 80%% przy 25°C na tle samochodów seryjnych\n\n' ...

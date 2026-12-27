@@ -30,6 +30,8 @@ Czy bateria samochodu elektrycznego może po 10 latach zachować co najmniej 80%
 | sterowanie ładowaniem | prąd z potencjału anody, CC-CV, SOC 65 do 85%, start przed wyjazdem | stała tablica prądu, SOC 90% |
 | temperatura rdzenia < 40°C | najwyżej 33,0°C przez 10 lat | do 41,6°C w Dubaju |
 
+![Macierz wymagań](Projekt/figures/macierz_wymagan.png)
+
 Wszystkie wymagania we wszystkich trzech klimatach spełnia tylko LIFE-PRO. Szczegóły i dowody: [DOKUMENTACJA, rozdział 8](Projekt/docs/DOKUMENTACJA.md#8-spełnienie-wymagań).
 
 ## Sterowanie w trzech skalach czasu
@@ -86,11 +88,17 @@ Wszystkie wymagania we wszystkich trzech klimatach spełnia tylko LIFE-PRO. Szcz
 
 ![Samochody seryjne](Projekt/figures/e21_charging_benchmark.png)
 
-**Simulink ze standardowych bloków.** Drugi model Simulinka nie zawiera bloków MATLAB Function. Pakiet, regulator prądu, regulator GS-PI z anti-windupem, obserwator i wskaźniki są zbudowane z bloków Integrator, Gain, Sum, Product, MinMax, Saturation, Switch i Lookup Table. Model liczy w czasie ciągłym, a skrypt niejawną metodą Eulera. Czas ładowania obu implementacji różni się najwyżej o 0,1 min, a temperatura rdzenia o mniej niż 0,01 K.
+**Simulink ze standardowych bloków.** Drugi model Simulinka nie zawiera bloków MATLAB Function. Jazda do ładowarki z podgrzewaniem, pakiet, regulator prądu, regulator GS-PI z anti-windupem, obserwator, starzenie w sesji i monitor wymagań są zbudowane z bloków Integrator, Gain, Sum, Product, MinMax, Saturation, Switch, Memory i Lookup Table. Bloki Display pokazują wyniki sesji bezpośrednio na schemacie. Model liczy w czasie ciągłym, a skrypt niejawną metodą Eulera. W 8 sesjach czas ładowania obu implementacji różni się najwyżej o 0,03 min, temperatura rdzenia o 0,01 K, a utrata pojemności o 0,1 ppm.
 
 ![Simulink z bloków](Projekt/figures/e22_simulink_bloki.png)
 
 ![Pakiet z bloków](Projekt/figures/e22_simulink_pakiet.png)
+
+![Zgodność bloków i skryptu](Projekt/figures/e22_simulink_zgodnosc.png)
+
+**Nastawy szybkiego ładowania na froncie Pareto.** 144 kombinacje limitu prądu, marginesu potencjału anody, Tref ładowania i podgrzewania sprawdzono przy 0, 25 i 35°C. Nastawy LIFE leżą 16 do 30 ppm na sesję nad frontem. Najlepsze są Tref ładowania 25°C i podgrzewanie tylko do 15°C. Te nastawy w LIFE-PRO dają po 10 latach od 0,2 do 0,6 p.p. SOH więcej i mniej energii na chłodzenie. Bez marginesu potencjału anody 12 nastaw przy 0°C powoduje litowanie.
+
+![Front Pareto](Projekt/figures/e23_charging_pareto.png)
 
 **Dłuższa trwałość obniża koszt.** W Dubaju bateria osiąga 80% pojemności po 4,1 roku z typowym BMS i po 11,6 roku z LIFE-PRO. Koszt jej zużycia spada z 42 do 17 zł na 100 km przy założonej cenie 600 zł/kWh.
 
@@ -107,7 +115,7 @@ cd Projekt
 przewodnik     % cały projekt krok po kroku, z wyjaśnieniami, około 10 min
 start_here     % menu pojedynczych eksperymentów
 panel          % BTMS Studio, interaktywna aplikacja (dodatek)
-run_all        % testy i wszystkie eksperymenty, około 95 min
+run_all        % testy i wszystkie eksperymenty, około 100 min
 open_system('simulink/btms_bloki.slx')          % model Simulink ze standardowych bloków
 open_system('simulink/btms_life_simulink.slx')  % model Simulink z blokami MATLAB Function
 ```
@@ -131,6 +139,7 @@ open_system('simulink/btms_life_simulink.slx')  % model Simulink z blokami MATLA
 | E09 | model Simulink i porównanie ze skryptem | E20 | model klimatu na tle norm 1991–2020 |
 | E10 | stabilność odporna, wspólna funkcja Lapunowa | E21 | szybkie ładowanie na tle samochodów seryjnych |
 | E11 | ochrona baterii na postoju | E22 | model Simulink ze standardowych bloków |
+| | | E23 | front Pareto parametrów szybkiego ładowania |
 
 Wszystkie liczby: [PODSUMOWANIE.md](Projekt/results/PODSUMOWANIE.md). Równania i metodyka: [DOKUMENTACJA.md](Projekt/docs/DOKUMENTACJA.md). Ćwiczenia: [LABORATORIUM.md](LABORATORIUM.md). Wykład: [PDF](Prezentacja/BTMS_WYKLAD_FABIANEK_FORTUNA.pdf), [PPTX](Prezentacja/BTMS_WYKLAD_FABIANEK_FORTUNA.pptx).
 

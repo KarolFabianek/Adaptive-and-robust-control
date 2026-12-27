@@ -624,32 +624,68 @@ Czas i średnia moc ładowania modelu mieszczą się w zakresie samochodów sery
 
 ### E22. Model Simulink ze standardowych bloków
 
-Model `simulink/btms_bloki.slx` buduje skrypt `build_btms_blocks.m`. Model nie zawiera bloków MATLAB Function. Każde równanie jest złożone ze standardowych bloków: Integrator, Gain, Sum, Product, Math Function, MinMax, Saturation, Switch, 1-D Lookup Table, Compare To Constant i Logical Operator. Stan obiektu, czyli T_c, T_s, SOC, V_1, estymata T̂_c i stan integratora regulatora, całkują bloki Integrator w czasie ciągłym (solver ode45). Charakterystyki nieliniowe, czyli OCV, potencjał anody, zależność rezystancji od temperatury według prawa Arrheniusa i harmonogram GS, są tablicami 1-D Lookup Table na gęstej siatce (`btms_blocks_params.m`).
+Model `simulink/btms_bloki.slx` buduje skrypt `build_btms_blocks.m`. Model nie zawiera bloków MATLAB Function. Każde równanie jest złożone ze standardowych bloków: Integrator, Gain, Sum, Product, Math Function, MinMax, Saturation, Switch, Memory, Transfer Fcn, Clock, 1-D Lookup Table, Compare To Constant i Logical Operator. Stan obiektu, czyli T_c, T_s, SOC, V_1, estymata T̂_c i stan integratora regulatora, całkują bloki Integrator w czasie ciągłym (solver ode45). Charakterystyki nieliniowe, czyli OCV, potencjał anody, zależność rezystancji od temperatury według prawa Arrheniusa, harmonogram GS i czynniki przyspieszenia starzenia, są tablicami 1-D Lookup Table na gęstej siatce (`btms_blocks_params.m`). Test T27 sprawdza, że tablice starzenia odtwarzają `aging_stress` z błędem interpolacji poniżej 0,5%.
+
+Model obejmuje całą sesję z rozdziału 5.1: 15 min jazdy autostradą do ładowarki i ładowanie od SOC przy podłączeniu do 80%.
 
 | Podsystem | Bloki | Równanie |
 |---|---|---|
+| Tryb pracy | Clock, Compare To Constant, Switch, Transfer Fcn, Lookup Table OCV | do t_dojazdu jazda: I = −(P_jazdy + P_aux)/(n_s OCV), potem prąd z regulatora ładowania |
 | Regulator prądu ładowania | Lookup Table, Product, MinMax, Switch | I = min(I_ładowarki, I_profil, I_term, I_tablica, I_anoda, I_CV) |
-| Regulator temperatury GS-PI | Lookup Table k(ρ), Product, Sum, Saturation, logika anti-windup, Switch grzania | u = sat(K_p e + z + FF), ż = K_i e, gdy brak nasycenia |
+| Regulator temperatury GS-PI | Lookup Table k(ρ), Product, Sum, Saturation, logika anti-windup, Switch grzania i Tref | u = sat(K_p e + z + FF), ż = K_i e, gdy brak nasycenia. W jeździe Tref jazdy i podgrzewanie, przy podłączeniu zerowanie integratora |
 | Pakiet 96s50p | Integrator, Gain, Product, MinMax, Saturation | model 1RC, φ_an = U_an − I R_an, chłodzenie i grzanie, dwa węzły cieplne |
 | Obserwator Tc | Integrator, Product, Gain | C_c dT̂_c/dt = Q̂_gen − G_cs (T̂_c − T_s) |
-| Wskaźniki | Integrator, Product | energia układu termicznego, trwała utrata pojemności przez litowanie |
+| Starzenie w sesji | Lookup Table, Product, Integrator, Math Function pow, Bias | t_eq i FEC_eq jak w `aging_stress`, ΔQ = k_cal((t_ref + t_eq)^0,75 − t_ref^0,75) + k_cyc((F_ref + FEC_eq)^0,5 − F_ref^0,5) + Q_pl |
+| Monitor wymagań | Switch, MinMax, Memory, Integrator, Logical Operator | T_c,max i φ_min w ładowaniu, czas z T_c > 40°C i z φ < 0, wskaźnik spełnienia wymagania 4 |
 | Rezystancje (w trzech podsystemach) | Lookup Table, Product, Gain, Bias | R = R_ref f_T(T) (1 + 0,2 (0,5 − SOC)) (1 + 2,5 (1 − SOH)) |
 
-Skrypt MATLAB całkuje niejawną metodą Eulera z krokiem 1 s, a model blokowy solverem o zmiennym kroku. Są to więc dwie niezależne implementacje tych samych równań. Sesje od 20 do 80% SOC bez dojazdu:
+Bloki Display na schemacie głównym pokazują po symulacji czas ładowania, T_c,max, φ_min, energię układu termicznego, litowanie, utratę pojemności w sesji i wskaźnik wymagania 4. Skrypt MATLAB całkuje niejawną metodą Eulera z krokiem 1 s, a model blokowy solverem o zmiennym kroku. Są to więc dwie niezależne implementacje tych samych równań.
 
-| Sesja | Czas: bloki i skrypt | T_c,max: bloki i skrypt | φ_min: bloki i skrypt | Litowanie: bloki i skrypt |
-|---|---:|---:|---:|---:|
-| LIFE, 0°C | 25,7 i 25,7 min | 31,39 i 31,39°C | 14,3 i 14,3 mV | 0 i 0 ppm |
-| LIFE, 25°C | 21,0 i 21,0 min | 32,16 i 32,16°C | 52,6 i 52,7 mV | 0 i 0 ppm |
-| LIFE, 35°C | 21,0 i 21,0 min | 35,13 i 35,13°C | 51,0 i 51,1 mV | 0 i 0 ppm |
-| STD-90, 0°C | 67,4 i 67,5 min | 15,00 i 15,00°C | −8,0 i −8,0 mV | 40,0 i 39,9 ppm |
+| Sesja | Dojazd | Czas: bloki i skrypt | T_c,max: bloki i skrypt | φ_min: bloki i skrypt | Litowanie: bloki i skrypt | Utrata w sesji: bloki i skrypt |
+|---|---:|---:|---:|---:|---:|---:|
+| LIFE, 0°C | 0 | 25,72 i 25,73 min | 31,39 i 31,39°C | 14,3 i 14,3 mV | 0 i 0 ppm | 74,8 i 74,8 ppm |
+| LIFE, 25°C | 0 | 21,00 i 21,00 min | 32,16 i 32,16°C | 52,6 i 52,7 mV | 0 i 0 ppm | 113,3 i 113,4 ppm |
+| LIFE, 35°C | 0 | 21,00 i 21,00 min | 35,13 i 35,13°C | 51,0 i 51,1 mV | 0 i 0 ppm | 129,2 i 129,2 ppm |
+| STD-90, 0°C | 0 | 67,44 i 67,47 min | 15,00 i 15,00°C | −8,0 i −8,0 mV | 40,0 i 39,9 ppm | 47,9 i 47,8 ppm |
+| LIFE, −10°C | 15 min | 21,84 i 21,85 min | 31,26 i 31,26°C | 11,2 i 11,2 mV | 0 i 0 ppm | 97,5 i 97,5 ppm |
+| LIFE, 0°C | 15 min | 21,71 i 21,72 min | 31,53 i 31,53°C | 50,9 i 51,0 mV | 0 i 0 ppm | 108,2 i 108,2 ppm |
+| LIFE, 35°C | 15 min | 21,11 i 21,12 min | 32,30 i 32,31°C | 52,7 i 52,8 mV | 0 i 0 ppm | 129,8 i 129,8 ppm |
+| STD-90, 0°C | 15 min | 46,65 i 46,67 min | 22,27 i 22,27°C | −5,0 i −5,0 mV | 46,8 i 46,9 ppm | 64,8 i 64,8 ppm |
 
-Czas ładowania różni się najwyżej o 0,1 min, temperatura rdzenia o mniej niż 0,01 K, a potencjał anody o 0,1 mV. Model blokowy potwierdza więc równania obiektu i regulatorów niezależnie od skryptu. Model otwiera polecenie `open_system('simulink/btms_bloki.slx')`. Przycisk Run sam przygotowuje parametry dla LIFE przy 0°C. Inną sesję ustawia `btms_blocks_params(Ta, strategia)`.
+Czas ładowania różni się najwyżej o 0,03 min, temperatura rdzenia o 0,01 K, potencjał anody o 0,1 mV, a utrata pojemności o 0,1 ppm. Model blokowy potwierdza więc niezależnie od skryptu równania obiektu, regulatorów, fazy jazdy z podgrzewaniem i modelu starzenia. Podgrzewanie w czasie jazdy podnosi φ_min LIFE przy 0°C z 14,3 do 50,9 mV i skraca ładowanie o 4 min. Model otwiera polecenie `open_system('simulink/btms_bloki.slx')`. Przycisk Run sam przygotowuje parametry dla LIFE przy 0°C z dojazdem. Inną sesję ustawia `btms_blocks_params(Ta, strategia, SOH, czas_dojazdu_s)`.
+
+Główna pętla (prąd i chłodzenie) jest poprowadzona liniami. Pozostałe sygnały przechodzą przez etykiety Goto i From o nazwach zmiennych, na przykład `[Tc]`, `[SOC]`, `[Tc_hat]`.
 
 ![Model blokowy](../figures/e22_simulink_bloki.png)
 ![Podsystem Pakiet 96s50p](../figures/e22_simulink_pakiet.png)
 ![Podsystem Regulator temperatury GS-PI](../figures/e22_simulink_regulator.png)
+![Podsystem Starzenie w sesji](../figures/e22_simulink_starzenie.png)
 ![Bloki i skrypt](../figures/e22_simulink_blocks.png)
+![Zgodność bloków i skryptu](../figures/e22_simulink_zgodnosc.png)
+
+### E23. Front Pareto parametrów szybkiego ładowania
+
+W strategii LIFE Tref ładowania 30°C i limit 300 A pochodzą z wykładu, a margines potencjału anody 15 mV i podgrzewanie do 22°C to założenia projektowe. E23 sprawdza, czy są to nastawy najlepsze. Sesja jest taka jak w E02: 15 min jazdy i ładowanie od 20 do 80% SOC. Siatka obejmuje 144 kombinacje czterech parametrów: limit prądu ładowarki 200, 250 i 300 A, margines potencjału anody 0, 15, 30 i 50 mV, Tref ładowania 25, 30 i 35°C oraz podgrzewanie przed ładowaniem wyłączone albo do 15, 22 i 28°C. Nastawa jest dopuszczalna, gdy sesja kończy się w 120 min, T_c,max < 40°C i litowanie wynosi poniżej 0,05 ppm. Front Pareto tworzą nastawy dopuszczalne, których nie da się poprawić w czasie ładowania bez większej utraty pojemności (`utils/pareto_front.m`, test T28).
+
+| Otoczenie | Dopuszczalne | LIFE: czas i utrata | Front przy czasie LIFE | STD-90: czas, utrata, litowanie |
+|---:|---:|---:|---:|---:|
+| 0°C | 132 z 144 | 21,7 min, 108 ppm | 78 ppm | 46,7 min, 65 ppm, 47 ppm |
+| 25°C | 144 z 144 | 21,0 min, 122 ppm | 102 ppm | 22,7 min, 139 ppm, 0 ppm |
+| 35°C | 144 z 144 | 21,1 min, 130 ppm | 113 ppm | 22,7 min, 168 ppm, 0 ppm |
+
+LIFE leży nad frontem o 16 do 30 ppm na sesję. Na froncie przy czasie LIFE leżą nastawy z Tref ładowania 25°C. Przy 0°C wystarcza podgrzewanie do 15°C. Mocniejsze podgrzewanie zwiększa utratę, bo wyższa temperatura przyspiesza starzenie kalendarzowe i cykliczne. Przy 0°C 12 nastaw jest niedopuszczalnych przez litowanie. Wszystkie mają zerowy margines potencjału anody i albo nie podgrzewają baterii, albo podgrzewają ją tylko do 15°C przy prądzie 300 A. Potencjał anody spada wtedy do −1,8 i −2,1 mV, a litowanie wynosi od 3 do 21 ppm. Każda nastawa z marginesem co najmniej 15 mV jest dopuszczalna, więc margines przyjęty w LIFE jest uzasadniony. STD-90 jest przy 0°C wolniejszy od LIFE o 25 min i powoduje litowanie, 47 ppm na sesję.
+
+Nastawy z frontu (Tref ładowania 25°C, podgrzewanie do 15°C) sprawdza symulacja 10 lat strategii LIFE-PRO:
+
+| Klimat | LIFE-PRO | LIFE-PRO z nastawami z frontu | Różnica | Energia układu termicznego |
+|---|---:|---:|---:|---:|
+| Opole | 89,09% | 89,68% | +0,59 p.p. | 19 i 13 kWh/rok |
+| Madryt | 85,57% | 86,04% | +0,47 p.p. | 16 i 13 kWh/rok |
+| Dubaj | 81,52% | 81,74% | +0,22 p.p. | 458 i 454 kWh/rok |
+
+Nastawy z frontu poprawiają SOH po 10 latach we wszystkich klimatach i zmniejszają energię układu termicznego. Zysk jest jednak mały wobec różnicy między strategiami. O wyniku po 10 latach decyduje polityka SOC i ochrona na postoju, a nie nastawy sesji DC.
+
+![Front Pareto](../figures/e23_charging_pareto.png)
 
 ### Testy poprawności (`run_tests`)
 
@@ -681,6 +717,8 @@ Czas ładowania różni się najwyżej o 0,1 min, temperatura rdzenia o mniej ni
 | T24 metoda wieloskalowa, różnica SOH po roku poniżej 0,2 p.p. | OK | 0,059 p.p. |
 | T25 klimat z norm 1991-2020 w środkach miesięcy, sinusoida bez zmian | OK | 0 K |
 | T26 gain scheduling, ta sama pulsacja odcięcia dla ρ 6, 10 i 17 K | OK | rozrzut 0 |
+| T27 tablice starzenia w btms_bloki, błąd interpolacji poniżej 0,5% (200 punktów) | OK | błąd względny 3,3·10⁻³ |
+| T28 front Pareto: punkty niezdominowane 1, 2 i 3 | OK | [1 1 1 0 0 0] |
 
 ---
 
@@ -708,7 +746,8 @@ Granice wyniku: czujnik prądu zawyżający o 2% obniża SOH LIFE-ADAPT w Dubaju
 | sterowanie ślizgowe | chłodzenie po awarii | najwyższa T_c,max 39,5°C w 200 awariach (E15) |
 | analiza niepewności | Monte Carlo i wrażliwość | E06, E14, E16, E17 |
 | weryfikacja modelu | pakiet z modułów, symulacja każdego dnia, normy klimatyczne | błąd modelu skupionego do 0,2 p.p. (E18), metody wieloskalowej do 0,09 p.p. (E19), modelu klimatu do 0,46 p.p. (E20) |
-| dwie implementacje | Simulink ze standardowych bloków i skrypt MATLAB | czas ładowania do 0,1 min, T_c,max do 0,01 K (E22) |
+| dwie implementacje | Simulink ze standardowych bloków i skrypt MATLAB | sesja z dojazdem: czas ładowania do 0,03 min, T_c,max do 0,01 K, utrata pojemności do 0,1 ppm (E22) |
+| optymalizacja wielokryterialna | front Pareto czasu ładowania i utraty pojemności, 144 nastawy | nastawy z frontu: +0,22 do +0,59 p.p. SOH po 10 latach (E23) |
 | porównanie z praktyką | czas szybkiego ładowania samochodów seryjnych | 24,5 min od 10 do 80% przy 25°C, samochody od 24 do 34 min (E21) |
 
 ## 9. Ograniczenia
@@ -728,7 +767,7 @@ Granice wyniku: czujnik prądu zawyżający o 2% obniża SOH LIFE-ADAPT w Dubaju
 ```
 Projekt/
 ├── start_here.m              menu
-├── run_all.m                 testy, E01–E22, results/PODSUMOWANIE.md
+├── run_all.m                 testy, E01–E23, macierz wymagań, results/PODSUMOWANIE.md
 ├── URUCHOM.bat               otwiera MATLAB i przewodnik
 ├── przewodnik.m              cały projekt krok po kroku
 ├── panel.m                   BTMS Studio, interaktywna aplikacja (dodatek)
@@ -748,12 +787,12 @@ Projekt/
 ├── sim/      bms_step.m                      krok układu zamkniętego
 │             simulate_session.m, simulate_day.m, simulate_lifetime.m, simulate_fault.m
 │             climate_profile.m, climate_mean.m, ambient_temp.m, init_state.m
-├── experiments/ exp01 … exp08, exp10 … exp21, make_overview.m, make_diagrams.m, perturb_params.m
+├── experiments/ exp01 … exp08, exp10 … exp21, exp23, make_overview.m, make_requirements.m, make_diagrams.m, perturb_params.m
 ├── lab/      lab1 do lab5, ćwiczenia laboratoryjne (opis: LABORATORIUM.md)
 ├── simulink/ build_btms_simulink.m, run_simulink_validation.m, btms_life_simulink.slx   E09, bloki MATLAB Function
 │             build_btms_blocks.m, btms_blocks_params.m, run_simulink_blocks.m, btms_bloki.slx   E22, standardowe bloki
 ├── tests/    run_tests.m
-├── utils/    lin_interp.m, plot_style.m, save_fig.m, save_csv.m, num_pl.m, tern.m
+├── utils/    lin_interp.m, pareto_front.m, plot_style.m, save_fig.m, save_csv.m, num_pl.m, tern.m
 ├── data/     B0005.mat (NASA)
 ├── results/  *.csv, e05_lifetime.mat, PODSUMOWANIE.md
 └── figures/  *.png

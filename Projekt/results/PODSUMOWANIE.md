@@ -1,4 +1,4 @@
-# Podsumowanie wyników (wygenerowane przez run_all.m, 2026-12-24 19:25, MATLAB R2026b)
+# Podsumowanie wyników (wygenerowane przez run_all.m, 2026-12-27 20:37, MATLAB R2026b)
 
 Testy poprawności: wszystkie zaliczone
 
@@ -163,12 +163,44 @@ Szybkie ładowanie przy 35°C, 20 l/min: różnica temperatur modułów 2,6 K, z
 
 ## E22. Model Simulink ze standardowych bloków i skrypt MATLAB
 
-| strategia | otoczenie | czas: bloki i skrypt | Tc,max: bloki i skrypt | φ_min: bloki i skrypt | litowanie: bloki i skrypt |
-|---|---:|---:|---:|---:|---:|
-| LIFE | 0 °C | 25,7 i 25,7 min | 31,39 i 31,39 °C | 14,3 i 14,3 mV | 0,0 i 0,0 ppm |
-| LIFE | 25 °C | 21,0 i 21,0 min | 32,16 i 32,16 °C | 52,6 i 52,7 mV | 0,0 i 0,0 ppm |
-| LIFE | 35 °C | 21,0 i 21,0 min | 35,13 i 35,13 °C | 51,0 i 51,1 mV | 0,0 i 0,0 ppm |
-| STD-90 | 0 °C | 67,4 i 67,5 min | 15,00 i 15,00 °C | -8,0 i -8,0 mV | 40,0 i 39,9 ppm |
+| strategia | otoczenie | dojazd | czas: bloki i skrypt | Tc,max: bloki i skrypt | φ_min: bloki i skrypt | litowanie: bloki i skrypt | utrata w sesji: bloki i skrypt |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| LIFE | 0 °C | 0 min | 25,72 i 25,73 min | 31,39 i 31,39 °C | 14,3 i 14,3 mV | 0,0 i 0,0 ppm | 74,8 i 74,8 ppm |
+| LIFE | 25 °C | 0 min | 21,00 i 21,00 min | 32,16 i 32,16 °C | 52,6 i 52,7 mV | 0,0 i 0,0 ppm | 113,3 i 113,4 ppm |
+| LIFE | 35 °C | 0 min | 21,00 i 21,00 min | 35,13 i 35,13 °C | 51,0 i 51,1 mV | 0,0 i 0,0 ppm | 129,2 i 129,2 ppm |
+| STD-90 | 0 °C | 0 min | 67,44 i 67,47 min | 15,00 i 15,00 °C | -8,0 i -8,0 mV | 40,0 i 39,9 ppm | 47,9 i 47,8 ppm |
+| LIFE | -10 °C | 15 min | 21,84 i 21,85 min | 31,26 i 31,26 °C | 11,2 i 11,2 mV | 0,0 i 0,0 ppm | 97,5 i 97,5 ppm |
+| LIFE | 0 °C | 15 min | 21,71 i 21,72 min | 31,53 i 31,53 °C | 50,9 i 51,0 mV | 0,0 i 0,0 ppm | 108,2 i 108,2 ppm |
+| LIFE | 35 °C | 15 min | 21,11 i 21,12 min | 32,30 i 32,31 °C | 52,7 i 52,8 mV | 0,0 i 0,0 ppm | 129,8 i 129,8 ppm |
+| STD-90 | 0 °C | 15 min | 46,65 i 46,67 min | 22,27 i 22,27 °C | -5,0 i -5,0 mV | 46,8 i 46,9 ppm | 64,8 i 64,8 ppm |
+
+## E23. Front Pareto parametrów szybkiego ładowania (dojazd 15 min, od 20 do 80% SOC)
+
+Siatka 144 nastaw: limit prądu, margines potencjału anody, Tref ładowania, podgrzewanie przed ładowaniem.
+
+| otoczenie | dopuszczalne | LIFE: czas i utrata | front przy czasie LIFE | STD-90: czas, utrata, litowanie |
+|---:|---:|---:|---:|---:|
+| 0 °C | 132 z 144 | 21,7 min, 108 ppm | 78 ppm | 46,7 min, 65 ppm, 47 ppm |
+| 25 °C | 144 z 144 | 21,0 min, 122 ppm | 102 ppm | 22,7 min, 139 ppm, 0 ppm |
+| 35 °C | 144 z 144 | 21,1 min, 130 ppm | 113 ppm | 22,7 min, 168 ppm, 0 ppm |
+
+| klimat | LIFE-PRO | LIFE-PRO z nastawami z frontu | różnica | energia układu termicznego |
+|---|---:|---:|---:|---:|
+| opole | 89,09% | 89,68% | +0,59 p.p. | 19 i 13 kWh/rok |
+| madryt | 85,57% | 86,04% | +0,47 p.p. | 16 i 13 kWh/rok |
+| dubaj | 81,52% | 81,74% | +0,22 p.p. | 458 i 454 kWh/rok |
+
+## Macierz wymagań (10 lat)
+
+W1: SOH ≥ 80%. W2: czas do 80% SOH ≥ 10 lat. W3: strata z litowania < 0,05 p.p. W4: T_c,max < 40 °C.
+
+| strategia | Opole | Madryt | Dubaj |
+|---|---|---|---|
+| STD-100 | niespełnione: W3 | niespełnione: W1, W2, W3 | niespełnione: W1, W2, W4 |
+| STD-90 | niespełnione: W3 | niespełnione: W3 | niespełnione: W1, W2, W4 |
+| LIFE | spełnione | spełnione | niespełnione: W1, W2, W4 |
+| LIFE-ADAPT | spełnione | spełnione | niespełnione: W4 |
+| LIFE-PRO | spełnione | spełnione | spełnione |
 
 ## E21. Szybkie ładowanie od 10 do 80% przy 25°C na tle samochodów seryjnych
 

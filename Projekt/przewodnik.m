@@ -1,7 +1,7 @@
 function przewodnik(start, tryb)
 %PRZEWODNIK  Cały projekt krok po kroku: wyjaśnienie, obliczenia na żywo, wykres i wniosek.
 %
-%   przewodnik              11 rozdziałów, Enter przechodzi dalej, q kończy
+%   przewodnik              12 rozdziałów, Enter przechodzi dalej, q kończy
 %   przewodnik(7)           start od rozdziału 7
 %   przewodnik(1, 'auto')   bez zatrzymywania
 if nargin < 1, start = 1; end
@@ -9,7 +9,7 @@ if nargin < 2, tryb = ''; end
 root = bms_setup();
 P = bms_params();
 S = plot_style();
-rozdz = {@rozdzial_obiekt, @rozdzial_anoda, @rozdzial_starzenie, @rozdzial_gain_scheduling, @rozdzial_ladowanie, @rozdzial_rls, @rozdzial_stabilnosc, @rozdzial_awaria, @rozdzial_10_lat, @rozdzial_odpornosc, @rozdzial_moduly};
+rozdz = {@rozdzial_obiekt, @rozdzial_anoda, @rozdzial_starzenie, @rozdzial_gain_scheduling, @rozdzial_ladowanie, @rozdzial_rls, @rozdzial_stabilnosc, @rozdzial_awaria, @rozdzial_10_lat, @rozdzial_odpornosc, @rozdzial_moduly, @rozdzial_wymagania};
 for k = start:numel(rozdz)
     fprintf('\n%s\n', repmat('=', 1, 88));
     rozdz{k}(P, S, k, root);
@@ -17,7 +17,7 @@ for k = start:numel(rozdz)
     if strcmp(tryb, 'auto') || k == numel(rozdz), continue, end
     if strcmpi(strtrim(input('\n  Enter: dalej, q: koniec  ', 's')), 'q'), return, end
 end
-fprintf('\n  Dalej: panel (aplikacja BTMS Studio), start_here (pojedyncze eksperymenty), run_all (całość).\n\n');
+fprintf('\n  Dalej: open_system(''simulink/btms_bloki.slx'') (Simulink z bloków), panel (aplikacja BTMS Studio), start_here, run_all.\n\n');
 end
 
 %% 1
@@ -249,6 +249,21 @@ end
 xlabel(a1, 'Czas [min]'); ylabel(a1, 'T_c [°C]'); title(a1, 'Szybkie ładowanie przy 35°C, 20 l/min'); legend(a1, 'Location', 'southoutside', 'NumColumns', 2);
 xlabel(a2, 'Czas [min]'); ylabel(a2, 'Różnica temperatur modułów [K]'); title(a2, 'Równomierność temperatury'); legend(a2, 'Location', 'southoutside', 'NumColumns', 2);
 wypisz_wniosek(sprintf('Różnica temperatur modułów wynosi %.1f K, a z rewersją przepływu %.1f K. Wyniki 10 lat: exp18_module_uniformity.', dT(1), dT(2)));
+end
+
+%% 12
+function rozdzial_wymagania(~, ~, k, root)
+wypisz_opis(k, 'Czy wymagania są spełnione i czy nastawy są najlepsze', { ...
+    'Macierz zbiera cztery kryteria po 10 latach: SOH, lata do 80%, litowanie i temperaturę rdzenia.'
+    'Front Pareto (E23) porównuje 144 nastawy szybkiego ładowania: czas i utratę pojemności w sesji.'
+    'Wyniki zapisane. Obliczenia od nowa: make_requirements i exp23_charging_pareto, około 3 min.'});
+M = readtable(fullfile(root, 'results', 'requirements_matrix.csv'), 'TextType', 'string');
+L = readtable(fullfile(root, 'results', 'e23_tuned_lifetime.csv'), 'TextType', 'string');
+pokaz_obraz(k, root, 'macierz_wymagan');
+pokaz_obraz(k, root, 'e23_charging_pareto');
+wypisz_wniosek(sprintf(['Wszystkie kryteria w trzech klimatach spełnia tylko LIFE-PRO (%d z %d klimatów). ' ...
+    'Nastawy z frontu Pareto dodają mu od %.2f do %.2f p.p. SOH po 10 latach.'], ...
+    sum(M.all_met(M.strategy == "LIFE_PRO")), nnz(M.strategy == "LIFE_PRO"), min(L.diff_pp), max(L.diff_pp)));
 end
 
 %% Funkcje pomocnicze
