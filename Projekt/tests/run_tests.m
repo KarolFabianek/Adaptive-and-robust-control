@@ -188,6 +188,25 @@ wc = arrayfun(@(r) thermal_loop(P, r, 1, w).wc, [6 10 17]);
 d = (max(wc) - min(wc))/mean(wc);
 res(end+1,:) = {'T26 gain scheduling, ta sama pulsacja odcięcia dla rho 6, 10 i 17 K', d < 0.01, sprintf('rozrzut %.1e', d)};
 
+%% T27: tablice starzenia modelu z bloków zgodne z aging_stress
+sb = btms_blocks_params(25, 'LIFE', 1, 0);
+rs = RandStream('mt19937ar', 'Seed', 27); e = 0;
+for k = 1:200
+    T = -20 + 70*rand(rs); soc = rand(rs); I = 4*P.Q_cell_Ah*rand(rs);
+    a = aging_stress(P, T, soc, I, 0, 1);
+    g1 = interp1(sb.T_bp, sb.gcal_T, T)*interp1(sb.soc_bp, sb.gcal_V, soc)/86400;
+    g2 = I/3600/(2*P.Q_cell_Ah)*interp1(sb.T_bp, sb.gcyc_T, T)*interp1(sb.C_bp, sb.gC, I/P.Q_cell_Ah) ...
+        *interp1(sb.soc_bp, sb.gS, soc);
+    e = max([e, abs(g1/a(1) - 1), abs(g2/a(2) - 1)]);
+end
+res(end+1,:) = {'T27 tablice starzenia w btms_bloki, błąd interpolacji poniżej 0,5% (200 punktów)', e < 5e-3, ...
+    sprintf('błąd względny %.1e', e)};
+
+%% T28: front Pareto na przykładzie z rozwiązaniem znanym z góry
+nd = pareto_front([1 2 3 2 4 1], [3 2 1 3 1 4]);
+res(end+1,:) = {'T28 front Pareto: punkty niezdominowane 1, 2 i 3', isequal(nd(:)', logical([1 1 1 0 0 0])), ...
+    mat2str(double(nd(:)'))};
+
 ok = all(cell2mat(res(:,2)));
 for k = 1:size(res, 1)
     if res{k,2}, tag = '[OK]  '; else, tag = '[BŁĄD]'; end
