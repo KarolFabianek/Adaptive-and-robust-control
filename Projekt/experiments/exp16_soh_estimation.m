@@ -60,19 +60,20 @@ title(sprintf('Dokładność pomiaru, %d okien w miesiącu', P.sensor.n_win)); l
 
 nexttile; hold on
 cb = [S.purple; S.blue; S.navy; S.orange; S.red];
-plot(L{1}.t_years, 100*L{1}.SOH, 'k', 'LineWidth', 2.5, 'DisplayName', 'pomiar idealny');
+h = gobjects(1, numel(bias) + 1);
 for k = 1:numel(bias)
-    plot(L{k+1}.t_years, 100*L{k+1}.SOH, 'Color', cb(k, :), 'DisplayName', sprintf('czujnik prądu %s%%', signed_int(100*bias(k))));
+    h(k+1) = plot(L{k+1}.t_years, 100*L{k+1}.SOH, 'Color', cb(k, :), 'DisplayName', sprintf('czujnik prądu %s%%', signed_int(100*bias(k))));
 end
+h(1) = plot(L{1}.t_years, 100*L{1}.SOH, 'k--', 'LineWidth', 2, 'DisplayName', 'pomiar idealny');
 yline(80, '--', '80%', 'Color', S.red, 'LabelHorizontalAlignment', 'left', 'HandleVisibility', 'off');
 xlabel('Czas eksploatacji [lata]'); ylabel('Rzeczywisty SOH [%]'); title('Stan zdrowia baterii');
-legend('Location', 'northeast');
+legend(h, 'Location', 'northeast');
 
 nexttile; hold on
-plot(L{1}.t_years, L{1}.lambda, 'k', 'LineWidth', 2.5);
 for k = 1:numel(bias)
     plot(L{k+1}.t_years, L{k+1}.lambda, 'Color', cb(k, :));
 end
+plot(L{1}.t_years, L{1}.lambda, 'k--', 'LineWidth', 2);
 ylim([-0.05 1.05]); xlabel('Czas eksploatacji [lata]'); ylabel('\lambda [-]'); title('Poziom ochrony');
 
 nexttile; hold on
@@ -81,10 +82,10 @@ b = bar(100*bias, v, 0.6, 'FaceColor', 'flat');
 b.CData = cb;
 yline(80, '--', '80%', 'Color', S.red, 'LabelHorizontalAlignment', 'left');
 yline(T.SOH_10y_pct(1), ':', 'pomiar idealny', 'Color', 'k', 'LabelHorizontalAlignment', 'left');
-text(100*bias, v + 0.15, arrayfun(@(x) [num_pl(x, 1) '%'], v, 'UniformOutput', false), ...
-    'HorizontalAlignment', 'center', 'VerticalAlignment', 'bottom');
-ylim([78 max(v) + 1]); xticks(100*bias);
-xlabel('Błąd wzmocnienia czujnika prądu [%]'); ylabel('SOH po 10 latach [%]');
+text(100*bias, repmat(78.5, size(v')), arrayfun(@(x) [num_pl(x, 1) '%'], v, 'UniformOutput', false), ...
+    'HorizontalAlignment', 'center', 'Color', 'w', 'FontWeight', 'bold');
+xlim([-3.8 2.6]); ylim([78 max(v) + 0.5]); xticks(100*bias);
+xlabel('Błąd wzmocnienia czujnika prądu [%]'); ylabel('SOH po 10 latach [%], oś od 78%');
 title('Rzeczywisty SOH po 10 latach');
 save_fig(fig, 'e16_soh_estimation');
 end

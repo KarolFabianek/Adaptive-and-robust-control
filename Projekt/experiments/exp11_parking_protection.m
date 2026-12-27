@@ -65,7 +65,7 @@ for s = {'LIFE_ADAPT', 'LIFE_PRO'}
     plot(Day.(s{1})(:,1)/3600, 100*Day.(s{1})(:,8), 'Color', S.col(s{1}), 'DisplayName', S.short(s{1}));
 end
 xlim([0 24]); ylim([20 80]); xticks(0:4:24);
-xlabel('Godzina'); ylabel('SOC [%]'); title('Energia zużyta na chłodzenie postojowe');
+xlabel('Godzina'); ylabel('SOC [%]'); title('Stan naładowania (chłodzenie postojowe zużywa energię)');
 legend('Location', 'southeast');
 nexttile; hold on
 for s = {'LIFE_ADAPT', 'LIFE_PRO'}
@@ -73,7 +73,7 @@ for s = {'LIFE_ADAPT', 'LIFE_PRO'}
 end
 tt = linspace(0, 10, 100)';
 plot(tt, 100*soh_reference(P, tt), ':', 'Color', S.navy, 'DisplayName', 'trajektoria odniesienia');
-yline(80, '--', '80%', 'Color', S.red, 'HandleVisibility', 'off');
+yline(80, '--', '80%', 'Color', S.red, 'LabelHorizontalAlignment', 'left', 'HandleVisibility', 'off');
 xlabel('Czas eksploatacji [lata]'); ylabel('SOH [%]'); ylim([78 100]);
 title('Stan zdrowia baterii'); legend('Location', 'northeast');
 nexttile; hold on
@@ -83,7 +83,8 @@ plot(sw(~k, 3), sw(~k, 1), 's', 'Color', S.col('LIFE_ADAPT'), 'MarkerFaceColor',
 text(sw(k, 3), sw(k, 1) - 0.06, compose('   %d°C', th(k)'), 'FontSize', 10);
 text(sw(~k, 3), sw(~k, 1) - 0.06, '   bez chłodzenia postojowego', 'FontSize', 10);
 xlabel('Energia układu termicznego [kWh/rok]'); ylabel('SOH po 10 latach [%]');
-title('Dobór progu chłodzenia postojowego');
+xlim([400 560]); title('Dobór progu chłodzenia postojowego');
+ylim([min(sw(:, 1)) - 0.3, max(sw(:, 1)) + 0.2]);
 save_fig(fig, 'e11_parking_protection');
 end
 

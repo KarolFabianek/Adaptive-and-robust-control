@@ -83,7 +83,8 @@ nexttile; hold on
 plot(L0.t/60, L0.Tc_hot - L0.Tc_cold, 'Color', S.red, 'DisplayName', 'stały kierunek przepływu');
 plot(L1.t/60, L1.Tc_hot - L1.Tc_cold, 'Color', S.green, 'DisplayName', 'rewersja co 120 s');
 xlabel('Czas ładowania [min]'); ylabel('T_{c,max} - T_{c,min} modułów [K]');
-title('Szybkie ładowanie przy 35°C, 20 l/min'); legend('Location', 'northeast');
+title('Szybkie ładowanie przy 35°C, 20 l/min'); legend('Location', 'northwest');
+ylim([0 1.25*max(L0.Tc_hot - L0.Tc_cold)]);
 
 nexttile; hold on
 for r = [0 120]
@@ -105,13 +106,19 @@ title('Rewersja przepływu, 20 l/min');
 
 nexttile; hold on
 M = vertcat(mods.dubaj.LIFE_PRO{2:3});
-b = bar(1:Pm.n_mod, M', 0.8);
-b(1).FaceColor = S.red; b(2).FaceColor = S.green;
-yline(mods.dubaj.LIFE_PRO{1}, ':', 'model skupiony', 'Color', 'k', 'LabelHorizontalAlignment', 'left');
-ylim([min(M(:)) - 0.3, max(M(:)) + 0.3]);
+x = 1:Pm.n_mod;
+h1 = plot(x - 0.1, M(1, :), 'o', 'Color', S.red, 'MarkerFaceColor', S.red, 'MarkerSize', 10);
+h2 = plot(x + 0.1, M(2, :), 's', 'Color', S.green, 'MarkerFaceColor', S.green, 'MarkerSize', 10);
+text(x - 0.1, M(1, :) - 0.025, arrayfun(@(v) num_pl(v, 2), M(1, :), 'UniformOutput', false), ...
+    'HorizontalAlignment', 'center', 'VerticalAlignment', 'top', 'FontSize', 9, 'Color', S.red);
+text(x + 0.1, M(2, :) + 0.025, arrayfun(@(v) num_pl(v, 2), M(2, :), 'UniformOutput', false), ...
+    'HorizontalAlignment', 'center', 'VerticalAlignment', 'bottom', 'FontSize', 9, 'Color', S.green);
+yline(mods.dubaj.LIFE_PRO{1}, ':', 'Color', 'k', 'HandleVisibility', 'off');
+text(1.55, mods.dubaj.LIFE_PRO{1} - 0.012, 'model skupiony', 'HorizontalAlignment', 'center', 'VerticalAlignment', 'top', 'FontSize', 9);
+xlim([0.5 Pm.n_mod + 0.5]); ylim([min(M(:)) - 0.15, max(M(:)) + 0.3]);
 xticks(1:Pm.n_mod); xticklabels(arrayfun(@(k) sprintf('moduł %d', k), 1:Pm.n_mod, 'UniformOutput', false));
-ylabel('Utrata pojemności po 10 latach [%]'); title('Dubaj, LIFE-PRO: starzenie modułów, wlot 1, wylot 4');
-legend({'stały kierunek', 'rewersja co 120 s'}, 'Location', 'northwest');
+ylabel('Utrata pojemności [%] (oś ucięta)'); title('Dubaj, LIFE-PRO: starzenie modułów, wlot 1, wylot 4');
+legend([h1 h2], {'stały kierunek', 'rewersja co 120 s'}, 'Location', 'northwest');
 save_fig(fig, 'e18_module_uniformity');
 
     function [res, lg] = session(Pv, G, rev)

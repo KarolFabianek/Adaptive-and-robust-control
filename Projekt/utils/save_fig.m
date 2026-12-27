@@ -13,7 +13,7 @@ ok = false;
 for proba = 1:3
     try
         drawnow;
-        exportgraphics(fig, f, 'Resolution', 200);
+        exportgraphics(fig, f, 'Resolution', 200, 'Padding', 'figure');
         ok = true;
         break
     catch err

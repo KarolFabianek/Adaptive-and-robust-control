@@ -29,16 +29,16 @@ disp(T);
 fig = figure('Position', [80 80 1200 450]);
 tiledlayout(1, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
 nexttile;
-semilogy(Ts, T.GS_SAFE_dQ_ppm, '-o', 'Color', S.navy, 'MarkerFaceColor', S.navy); hold on
-semilogy(Ts, T.LIFE_dQ_ppm, '-o', 'Color', S.blue, 'MarkerFaceColor', S.blue);
+semilogy(Ts, T.GS_SAFE_dQ_ppm, '--s', 'Color', S.navy, 'MarkerFaceColor', S.navy, 'MarkerSize', 7); hold on
+semilogy(Ts, T.LIFE_dQ_ppm, '-o', 'Color', S.blue, 'MarkerFaceColor', S.blue, 'MarkerEdgeColor', 'w', 'MarkerSize', 6);
 xlabel('Temperatura baterii na początku ładowania [°C]'); ylabel('Utrata pojemności na sesję [ppm]');
 legend('GS-SAFE, bez limitu anody', 'LIFE, z limitem anody', 'Location', 'northeast');
 title('Zużycie baterii na jedno ładowanie od 20 do 80% SOC');
 nexttile;
-plot(Ts, T.GS_SAFE_t_min, '-o', 'Color', S.navy, 'MarkerFaceColor', S.navy); hold on
-plot(Ts, T.LIFE_t_min, '-o', 'Color', S.blue, 'MarkerFaceColor', S.blue);
+plot(Ts, T.GS_SAFE_t_min, '--s', 'Color', S.navy, 'MarkerFaceColor', S.navy, 'MarkerSize', 7); hold on
+plot(Ts, T.LIFE_t_min, '-o', 'Color', S.blue, 'MarkerFaceColor', S.blue, 'MarkerEdgeColor', 'w', 'MarkerSize', 6);
 xline(P0.T_derate_start - 3, ':', 'początek redukcji prądu', 'LabelVerticalAlignment', 'middle', ...
-    'HandleVisibility', 'off');
+    'LabelHorizontalAlignment', 'left', 'HandleVisibility', 'off');
 xlabel('Temperatura baterii na początku ładowania [°C]'); ylabel('Czas ładowania [min]');
 legend('GS-SAFE, bez limitu anody', 'LIFE, z limitem anody', 'Location', 'northwest');
 title('Czas ładowania od 20 do 80% SOC');

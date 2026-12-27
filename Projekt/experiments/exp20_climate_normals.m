@@ -73,7 +73,10 @@ for c = 1:3
     xlim([0 365]); set(gca, 'XTick', mid, 'XTickLabel', {'I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'});
     ylabel('Temperatura [°C]');
     title(sprintf('%s: %s', Cs.name, N.src), 'FontSize', 11);
-    if c == 1, legend('Location', 'north', 'FontSize', 9); end
+    if c == 1
+        lg = legend('Orientation', 'horizontal', 'FontSize', 10);
+        lg.Layout.Tile = 'north';
+    end
 end
 nexttile([1 3]); hold on
 D = reshape(T2.diff_pp, numel(strategies), 3)';

@@ -154,6 +154,7 @@ app.fig.CloseRequestFcn = @close_app;
         t.twin_ax = uiaxes(twg); t.H = twin_init(t.twin_ax);
         t.tab = uitable(main, 'ColumnName', {'Strategia', 'Czas [min]', 'Tc,max [°C]', 'φ min [mV]', 'Litowanie [ppm]', 'Utrata [ppm]', 'Energia BTMS [kWh]'}, 'RowName', {});
         t.tab.Layout.Row = 4; t.tab.Layout.Column = [1 2];
+        center_table(t.tab);
         pb = uigridlayout(main, [3 3], 'RowHeight', {22, 30, 30}, 'ColumnWidth', {'1x', '1x', '1x'}, 'Padding', 0);
         pb.Layout.Row = 4; pb.Layout.Column = 3;
         t.tlab = uilabel(pb, 'Text', 'Odtwarzanie: t = 0 min', 'FontWeight', 'bold'); t.tlab.Layout.Column = [1 3];
@@ -187,7 +188,7 @@ app.fig.CloseRequestFcn = @close_app;
                 t.logs{end+1} = L; t.names{end+1} = s{1}; t.res{end+1} = r;
             end
             close(w);
-            limit_line(t.ax(2), 40); limit_line(t.ax(3), 0); legend(t.ax(1), 'Location', 'best');
+            limit_line(t.ax(2), 40); limit_line(t.ax(3), 0); legend(t.ax(1), 'Location', 'southeast');
             t.tab.Data = format_table(D);
             for ic = 1:4, t.cur(ic) = xline(t.ax(ic), 0, '-', 'Color', [0.2 0.2 0.2 0.6], 'LineWidth', 1, 'HandleVisibility', 'off'); end
             t.twin_sel.Items = values(S.short, t.names); t.twin_sel.ItemsData = 1:numel(t.names);
@@ -275,6 +276,7 @@ app.fig.CloseRequestFcn = @close_app;
         t.ax = four_axes(main, {'SOH [%]', 'Poziom ochrony λ', 'Docelowy SOC ładowania AC [%]', 'Energia układu termicznego [kWh/mies.]'}, 'Lata');
         t.tab = uitable(main, 'ColumnName', {'Strategia', 'SOH [%]', 'Kalendarzowe [p.p.]', 'Cykliczne [p.p.]', 'Litowanie [p.p.]', 'Energia [kWh/rok]', 'Tc max w pracy [°C]'}, 'RowName', {});
         t.tab.Layout.Row = 3; t.tab.Layout.Column = [1 2];
+        center_table(t.tab);
         t.button = compute_button(side, @simulate_tab);
         uilabel(side, 'Text', 'Jedna strategia liczy się od 5 do 60 s.', 'FontColor', S.grey, 'WordWrap', 'on');
         text(t.ax(1), 0.5, 0.5, 'Wybierz strategie i kliknij „Oblicz”', 'Units', 'normalized', ...
@@ -483,6 +485,14 @@ app.fig.CloseRequestFcn = @close_app;
              'e19_multiscale_check', 'E19 Kontrola metody wieloskalowej'
              'e20_climate_normals', 'E20 Klimat z norm 1991-2020'
              'e21_charging_benchmark', 'E21 Porównanie z samochodami seryjnymi'
+             'e22_simulink_blocks', 'E22 Bloki Simulink: sesje z dojazdem'
+             'e22_simulink_bloki', 'E22 Model z bloków: schemat główny'
+             'e22_simulink_pakiet', 'E22 Podsystem pakietu'
+             'e22_simulink_regulator', 'E22 Podsystem regulatora GS-PI'
+             'e22_simulink_starzenie', 'E22 Podsystem starzenia w sesji'
+             'e22_simulink_zgodnosc', 'E22 Zgodność bloków i skryptu'
+             'e23_charging_pareto', 'E23 Front Pareto szybkiego ładowania'
+             'macierz_wymagan', 'Macierz wymagań'
              'przeglad_wynikow', 'Przegląd wyników'
              'schemat_modelu', 'Schemat modelu'
              'schemat_ukladu', 'Schemat układu sterowania'};
@@ -493,8 +503,8 @@ app.fig.CloseRequestFcn = @close_app;
 %% Elementy wspólne
     function [side, main] = tab_frame(name)
         tb = uitab(tabs, 'Title', name);
-        gl = uigridlayout(tb, [1 2], 'ColumnWidth', {255, '1x'}, 'Padding', [8 8 8 8]);
-        side = uigridlayout(gl, [16 1], 'RowHeight', [{20, 150}, repmat({20, 26}, 1, 6), {'1x', 46}], ...
+        gl = uigridlayout(tb, [1 2], 'ColumnWidth', {300, '1x'}, 'Padding', [8 8 8 8]);
+        side = uigridlayout(gl, [16 1], 'RowHeight', [{20, 212}, repmat({20, 26}, 1, 6), {'1x', 46}], ...
             'RowSpacing', 5, 'BackgroundColor', light);
         main = uigridlayout(gl, [2 2]);
     end
@@ -542,6 +552,9 @@ app.fig.CloseRequestFcn = @close_app;
     end
     function D = format_table(D)
         D(:, 2:end) = cellfun(@(x) num_pl(x, 1), D(:, 2:end), 'UniformOutput', false);
+    end
+    function center_table(h)
+        addStyle(h, uistyle('HorizontalAlignment', 'center'), 'column', 2:numel(h.ColumnName));
     end
     function open_file(f)
         if ispc, winopen(f); else, open(f); end

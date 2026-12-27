@@ -60,9 +60,12 @@ contourf(Tg, 100*sg, min(Imap, 3), 0:0.1:3, 'LineStyle', 'none');
 colormap(parula(30)); clim([0 3]);
 cb = colorbar; cb.Label.String = 'I_{max} [C]';
 hold on
+cfmt = @(v) strrep(compose("%gC", v), ".", ",");   % etykiety z przecinkiem dziesiętnym
 [cc, hh] = contour(Tg, 100*sg, Imap, [0.3 0.5 1], 'Color', [1 1 1], 'LineWidth', 1);
+hh.LabelFormat = cfmt;
 clabel(cc, hh, 'Color', 'w', 'FontSize', 10);
 [cc, hh] = contour(Tg, 100*sg, Imap, [1.71 1.71], 'r', 'LineWidth', 2.5);
+hh.LabelFormat = cfmt;
 clabel(cc, hh, 'Color', 'r', 'FontWeight', 'bold');
 xlabel('Temperatura rdzenia [°C]'); ylabel('SOC [%]');
 title('Największy prąd ładowania bez litowania anody');
@@ -84,7 +87,7 @@ end
 fig = figure('Position', [100 100 760 460]);
 contourf(Tg2, 100*sg2, Cal, 0:2:40, 'LineColor', [1 1 1]*0.5);
 colormap(flipud(hot)); clim([0 40]);
-cb = colorbar; cb.Label.String = 'utrata pojemności [%]';
+cb = colorbar; cb.Label.String = 'utrata pojemności [%] (skala obcięta do 40%)';
 hold on
 [cc, hh] = contour(Tg2, 100*sg2, Cal, [10 20], 'k', 'LineWidth', 2);
 clabel(cc, hh, 'FontWeight', 'bold');
@@ -128,7 +131,10 @@ for c = 1:numel(Cr)
 end
 xlabel('Temperatura ogniwa podczas ładowania [°C]');
 ylabel('Utrata pojemności na ładowanie [ppm]');
-legend('Location', 'north');
+legend('Location', 'southeast');
+ylim([1 4e4]);
+text(-9, 2.2e4, sprintf('nasycenie: udział litowania na granicy modelu (%s%% prądu)', num_pl(100*P.f_pl_max, 0)), ...
+    'FontSize', 10.5, 'Color', S.grey);
 title('Zużycie baterii na jedno ładowanie od 20 do 80% SOC');
 subtitle('lewe ramię: litowanie anody, prawe ramię: wzrost warstwy SEI');
 save_fig(fig, 'e01_v_shape');

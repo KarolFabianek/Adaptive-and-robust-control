@@ -31,8 +31,8 @@ T = table(lab', H(:,1), H(:,2), H(:,3), [0 0 0; diff(H)], E, 'VariableNames', ..
 save_csv(splitvars(T), 'e12_ablation');
 disp(T);
 
-fig = figure('Position', [60 60 1400 520]);
-tl = tiledlayout(1, 3, 'TileSpacing', 'compact', 'Padding', 'compact');
+fig = figure('Position', [60 60 1450 520]);
+tl = tiledlayout(1, 3, 'TileSpacing', 'compact', 'Padding', 'loose');
 title(tl, 'Skąd bierze się trwałość: wkład kolejnych mechanizmów', 'FontWeight', 'bold', 'FontSize', 14);
 nm = {'Opole', 'Madryt', 'Dubaj'};
 x_lo = 5*floor((min(H(:)) - 1)/5);

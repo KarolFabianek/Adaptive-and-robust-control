@@ -19,11 +19,11 @@ k1 = E6.P_meet_80_pct(strcmp(E6.strategy, 'STD_90')); k2 = E6.P_meet_80_pct(strc
 card = {[pl(p.SOH_10y_pct, 1) '%'], 'SOH po 10 latach w Dubaju', ['LIFE-PRO, typowy BMS: ' pl(q.SOH_10y_pct, 1) '%'], S.purple
         [pl(b.t_charge_min, 0) ' min'], 'ładowanie od 20 do 80% przy 0°C', ['LIFE, typowy BMS: ' pl(a.t_charge_min, 0) ' min'], S.blue
         [pl(p.Tc_max_operation_C, 1) '°C'], 'najwyższa temperatura rdzenia, Dubaj', ['LIFE-PRO, typowy BMS: ' pl(q.Tc_max_operation_C, 1) '°C'], S.orange
-        [pl(k2, 0) '%'], 'losowych pakietów spełnia wymaganie', ['LIFE-ADAPT, typowy BMS: ' pl(k1, 0) '%'], S.green};
+        [pl(k2, 0) '%'], {'losowych pakietów spełnia', 'wymaganie (Madryt)'}, ['LIFE-ADAPT, typowy BMS: ' pl(k1, 0) '%'], S.green};
 for k = 1:4
     ax = nexttile; axis(ax, 'off'); xlim([0 1]); ylim([0 1]);
     text(0.5, 0.72, card{k,1}, 'FontSize', 36, 'FontWeight', 'bold', 'Color', card{k,4}, 'HorizontalAlignment', 'center');
-    text(0.5, 0.36, card{k,2}, 'FontSize', 13, 'Color', S.navy, 'HorizontalAlignment', 'center');
+    text(0.5, 0.36, card{k,2}, 'FontSize', 13, 'VerticalAlignment', 'middle', 'Color', S.navy, 'HorizontalAlignment', 'center');
     text(0.5, 0.16, card{k,3}, 'FontSize', 12, 'Color', S.grey, 'HorizontalAlignment', 'center');
 end
 nexttile([2 2]); hold on
@@ -35,12 +35,12 @@ for c = 1:3
     end
 end
 grouped_bars(Y, S, key, 1, inf);
-yline(20, '--', 'Color', S.red, 'DisplayName', 'granica');
+yline(20, '--', 'Color', S.red, 'DisplayName', 'granica', 'Layer', 'bottom');
 ylim([0 40]); ylabel('Utrata pojemności [%]'); title('Utrata pojemności po 10 latach (granica 20%)');
 legend('Location', 'northwest', 'NumColumns', 3);
 nexttile([2 2]); hold on
 grouped_bars(L, S, key, 1, 25);
-yline(10, '--', 'Color', S.red);
+yline(10, '--', 'Color', S.red, 'Layer', 'bottom');
 ylim([0 28]); ylabel('Lata'); title('Czas do spadku pojemności do 80% (wymaganie 10 lat)');
 save_fig(fig, 'przeglad_wynikow');
 
@@ -93,7 +93,8 @@ for s = 1:numel(key)
     b(s).FaceColor = S.col(key{s}); b(s).DisplayName = S.short(key{s});
     tx = strrep(compose(['%.' num2str(dec) 'f'], Z(:, s)), '.', ',');
     if isfinite(cap), tx(Z(:, s) >= cap) = {sprintf('>%d', cap)}; end
-    text(b(s).XEndPoints, b(s).YEndPoints, tx, 'HorizontalAlignment', 'center', 'VerticalAlignment', 'bottom', 'FontSize', 10.5);
+    text(b(s).XEndPoints, b(s).YEndPoints, tx, 'HorizontalAlignment', 'center', 'VerticalAlignment', 'bottom', 'FontSize', 10.5, ...
+        'BackgroundColor', 'w', 'Margin', 0.5);
 end
 xticks(1:3); xticklabels({'Opole', 'Madryt', 'Dubaj'}); set(gca, 'XGrid', 'off');
 end

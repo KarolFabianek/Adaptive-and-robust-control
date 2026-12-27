@@ -71,7 +71,7 @@ plot(Tv, qT(:, 2), 'Color', S.grey, 'DisplayName', 'Schmalstieg i in. 2014');
 plot(Tv, qT(:, 1), 'Color', S.blue, 'DisplayName', 'model projektu, 0,62 wartości źródłowej');
 plot(Tv, qT(:, 4), ':', 'Color', S.red, 'DisplayName', 'poprzednia wersja modelu');
 xlabel('Temperatura postoju [°C]'); ylabel('Utrata pojemności po 10 latach [%]');
-title('Starzenie kalendarzowe, SOC 50%'); legend('Location', 'northwest'); ylim([0 70]);
+title('Starzenie kalendarzowe, SOC 50%'); legend('Location', 'northwest'); ylim([0 10*ceil(max(qT(:))/10)]);
 
 nexttile; hold on
 plot(100*socv, qS(:, 2), 'Color', S.grey, 'DisplayName', 'Schmalstieg i in. 2014');
@@ -99,9 +99,15 @@ for s = 1:numel(keys)
     b(s + 3).FaceColor = S.col(keys{s}); b(s + 3).FaceAlpha = 0.45; b(s + 3).HandleVisibility = 'off';
 end
 yline(80, '--', '80%', 'Color', S.red, 'HandleVisibility', 'off');
-set(gca, 'XTick', 1:2, 'XTickLabel', {'Madryt', 'Dubaj'}); ylim([60 90]);
-ylabel('SOH po 10 latach [%]'); title('Model projektu (pełne) i starzenie jak w źródle (jasne)');
-legend('Location', 'southwest');
+low = 10*floor((min([X(:); Y(:)]) - 5)/10);
+for s = 1:numel(b)
+    c = 'w'; if s > numel(keys), c = 'k'; end
+    text(b(s).XEndPoints, repmat(low + 3, size(b(s).XEndPoints)), arrayfun(@(v) num_pl(v, 1), b(s).YData, 'UniformOutput', false), ...
+        'HorizontalAlignment', 'center', 'FontSize', 9, 'FontWeight', 'bold', 'Color', c);
+end
+set(gca, 'XTick', 1:2, 'XTickLabel', {'Madryt', 'Dubaj'}); ylim([low 100]);
+ylabel(sprintf('SOH po 10 latach [%%], oś od %d%%', low)); title('Model projektu (pełne) i starzenie jak w źródle (jasne)');
+legend('Location', 'north', 'Orientation', 'horizontal');
 save_fig(fig, 'e17_aging_literature');
 end
 

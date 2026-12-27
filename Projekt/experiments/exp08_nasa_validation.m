@@ -68,7 +68,7 @@ plot(z_best, 1000*rm(ib), 'o', 'Color', S.navy, 'MarkerFaceColor', S.navy, 'Hand
 xline(0.5, ':', 'z = 0,5', 'HandleVisibility', 'off'); xline(1, ':', 'z = 1', 'HandleVisibility', 'off');
 ylim([0 200]);
 xlabel('Wykładnik z'); ylabel('RMSE [mAh]');
-legend('dane uczące (70% cykli)', 'dane testowe (30% cykli)', 'Location', 'north');
+legend('dane uczące (70% cykli)', 'dane testowe (30% cykli)', 'Location', 'northeast');
 title('Błąd modelu w funkcji wykładnika z');
 save_fig(fig, 'e08_nasa_B0005');
 end

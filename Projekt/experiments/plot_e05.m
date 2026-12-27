@@ -17,19 +17,22 @@ tl = tiledlayout(1, 3, 'TileSpacing', 'compact', 'Padding', 'compact');
 title(tl, 'Stan zdrowia baterii (SOH) w ciągu 10 lat eksploatacji', 'FontWeight', 'bold', 'FontSize', 14);
 for c = 1:numel(climates)
     nexttile; hold on
-    for s = 1:numel(strategies)
+    % LIFE-ADAPT szeroko pod spodem, LIFE-PRO przerywaną na wierzchu (krzywe się pokrywają)
+    h = gobjects(1, numel(strategies));
+    for s = [4 1 2 3 5]
         T = Tall.(climates{c}).(strategies{s});
-        plot([0; T.t_years], 100*[1; T.SOH], 'Color', S.col(strategies{s}), 'DisplayName', S.label(strategies{s}));
+        h(s) = plot([0; T.t_years], 100*[1; T.SOH], 'Color', S.col(strategies{s}), 'DisplayName', S.label(strategies{s}));
     end
+    set(h(4), 'LineWidth', 5); set(h(5), 'LineStyle', '--');
     tt = linspace(0, 10, 100);
-    plot(tt, 100*soh_reference(P, tt), ':', 'Color', S.navy, 'LineWidth', 2.5, ...
+    hr = plot(tt, 100*soh_reference(P, tt), ':', 'Color', S.navy, 'LineWidth', 2.5, ...
         'DisplayName', 'trajektoria odniesienia pętli SOH');
     yline(80, '--', '80%', 'Color', S.red, 'LabelHorizontalAlignment', 'left', 'HandleVisibility', 'off');
-    ylim([66 100]); xlabel('Czas eksploatacji [lata]'); ylabel('SOH [%]');
+    ylim([60 100]); xlabel('Czas eksploatacji [lata]'); ylabel('SOH [%]');
     C = climate_profile(climates{c});
     title(sprintf('%s, średnio %s°C', C.name, num(C.T_mean, 1)));
 end
-lg = legend('Orientation', 'horizontal', 'NumColumns', 3);
+lg = legend([h hr], 'Orientation', 'horizontal', 'NumColumns', 3);
 lg.Layout.Tile = 'south';
 save_fig(fig, 'e05_soh_trajectories');
 
@@ -47,18 +50,19 @@ for c = 1:numel(climates)
 end
 pos = (1:k) + floor(((1:k) - 1)/numel(strategies));
 b = bar(pos, X, 'stacked', 'BarWidth', 0.8);
-b(1).FaceColor = S.orange; b(2).FaceColor = S.blue; b(3).FaceColor = S.red;
-yline(20, '--', 'granica 80% SOH', 'Color', S.red, 'LabelHorizontalAlignment', 'left', 'HandleVisibility', 'off');
-set(gca, 'XTick', pos, 'XTickLabel', lab, 'XTickLabelRotation', 30, 'FontSize', 10);
+% Osobna paleta składowych, żeby nie mylić ich z kolorami strategii
+b(1).FaceColor = [0.55 0.45 0.75]; b(2).FaceColor = [0.35 0.65 0.75]; b(3).FaceColor = S.red;
+yline(20, '--', 'granica 80% SOH', 'Color', S.red, 'LabelHorizontalAlignment', 'left', 'FontSize', 12, 'HandleVisibility', 'off');
+set(gca, 'XTick', pos, 'XTickLabel', lab, 'XTickLabelRotation', 30, 'FontSize', 13);
 ylim([0 38]);
 for c = 1:numel(climates)
     xc = mean(pos((c - 1)*numel(strategies) + (1:numel(strategies))));
     text(xc, 35.5, cname(climates{c}), 'HorizontalAlignment', 'center', ...
-        'FontWeight', 'bold', 'FontSize', 13, 'Color', S.navy);
+        'FontWeight', 'bold', 'FontSize', 15, 'Color', S.navy);
 end
 ylabel('Utrata pojemności po 10 latach [%]');
-legend('starzenie kalendarzowe', 'starzenie cykliczne', 'litowanie anody', 'Location', 'eastoutside');
-title('Składowe utraty pojemności po 10 latach');
+legend('starzenie kalendarzowe', 'starzenie cykliczne', 'litowanie anody', 'Location', 'eastoutside', 'FontSize', 12.5);
+title('Składowe utraty pojemności po 10 latach', 'FontSize', 16);
 save_fig(fig, 'e05_loss_breakdown');
 
 %% Działanie pętli SOH (strategia LIFE-ADAPT)
@@ -66,10 +70,11 @@ fig = figure('Position', [60 60 1300 440]);
 tl = tiledlayout(1, 3, 'TileSpacing', 'compact', 'Padding', 'compact');
 title(tl, 'Nadrzędna pętla SOH w strategii LIFE-ADAPT', 'FontWeight', 'bold', 'FontSize', 14);
 cc = {S.blue, S.green, S.red};
+st = {'-', '--', '-'}; lw = [5 2 2];   % Opole i Madryt często się pokrywają
 nexttile; hold on
 for c = 1:numel(climates)
     T = Tall.(climates{c}).LIFE_ADAPT;
-    plot(T.t_years, T.lambda, 'Color', cc{c}, 'DisplayName', cname(climates{c}));
+    plot(T.t_years, T.lambda, st{c}, 'Color', cc{c}, 'LineWidth', lw(c), 'DisplayName', cname(climates{c}));
 end
 ylim([-0.05 1.05]); xlabel('Czas eksploatacji [lata]'); ylabel('\lambda [-]');
 title('Poziom ochrony \lambda');
@@ -77,14 +82,14 @@ legend('Location', 'east');
 nexttile; hold on
 for c = 1:numel(climates)
     T = Tall.(climates{c}).LIFE_ADAPT;
-    plot(T.t_years, 100*T.soc_ac, 'Color', cc{c});
+    plot(T.t_years, 100*T.soc_ac, st{c}, 'Color', cc{c}, 'LineWidth', lw(c));
 end
 ylim([60 90]); xlabel('Czas eksploatacji [lata]'); ylabel('SOC [%]');
 title('Docelowy SOC ładowania AC');
 nexttile; hold on
 for c = 1:numel(climates)
     T = Tall.(climates{c}).LIFE_ADAPT;
-    plot(T.t_years, 100*(T.SOH_hat - soh_reference(P, T.t_years)), 'Color', cc{c});
+    plot(T.t_years, 100*(T.SOH_hat - soh_reference(P, T.t_years)), st{c}, 'Color', cc{c}, 'LineWidth', lw(c));
 end
 yline(0, 'k:');
 xlabel('Czas eksploatacji [lata]'); ylabel('SOH_{est} - SOH_{ref} [p.p.]');

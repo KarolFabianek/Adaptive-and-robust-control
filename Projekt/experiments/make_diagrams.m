@@ -28,7 +28,7 @@ blok(104, 38, 30, 14, {'Progi chłodzenia', 'jazda, postój z ładowarką,', 'po
 blok(24, 8, 26, 16, {'Limit prądu', 'min(ładowarka, profil,', 'temperatura, anoda, CV)'}, S.green);
 blok(58, 8, 26, 16, {'Regulator GS-PI', 'k = 17 K/(T_s - T_{chill})', 'anti-windup, FF od I^2R'}, S.green);
 blok(92, 14.5, 22, 10, {'Obserwator', 'T_c z pomiaru T_s'}, S.green);
-blok(122, 4, 26, 24, {'Pakiet 96s50p', '60,5 kWh', 'chiller 6,5 kW', 'grzałka 5 kW'}, S.navy);
+blok(122, 7, 26, 18.5, {'Pakiet 96s50p', '60,5 kWh', 'chiller 6,5 kW', 'grzałka 5 kW'}, S.navy);
 
 strzalka([52 64+6.5], [62 64+6.5], '');
 strzalka([88 64+6.5], [98 64+6.5], '');
@@ -36,10 +36,10 @@ strzalka([113 64], [113 52], '\lambda');
 strzalka([113 64], [81 52], '');
 strzalka([113 64], [40 52], '');
 strzalka([40 38], [37 24], 'docelowy SOC');
-strzalka([81 38], [71 24], 'T_{ref}');
-strzalka([119 38], [71 24], '');
+strzalka([81 38], [65 24], 'T_{ref}');
+strzalka([119 38], [77 24], '');
 strzalka([50 16], [58 16], '');
-linia([37 8], [37 1.5]); linia([37 1.5], [135 1.5]); strzalka([135 1.5], [135 4], '');
+linia([37 8], [37 1.5]); linia([37 1.5], [135 1.5]); strzalka([135 1.5], [135 7], '');
 text(86, 3.2, 'prąd ładowania I', 'FontSize', 10, 'Color', kolor_tekstu, 'HorizontalAlignment', 'center');
 strzalka([84 17], [92 17], '');
 text(88, 15.6, 'Q_{gen}', 'FontSize', 9, 'Color', kolor_tekstu, 'HorizontalAlignment', 'center');
@@ -48,8 +48,8 @@ text(103, 12.4, 'chłodzenie i grzanie u', 'FontSize', 10, 'Color', kolor_tekstu
 strzalka([122 22], [114 22], 'T_s');
 strzalka([92 21.5], [84 21.5], '');
 text(88, 23, 'T_c', 'FontSize', 10, 'Color', kolor_tekstu, 'HorizontalAlignment', 'center');
-linia([148 28], [148 81]); linia([148 81], [38 81]); strzalka([38 81], [38 77], '');
-text(93, 82.4, 'pomiar pojemności raz w miesiącu', 'FontSize', 10, 'Color', kolor_tekstu, 'HorizontalAlignment', 'center');
+linia([148 25.5], [148 79.3]); linia([148 79.3], [38 79.3]); strzalka([38 79.3], [38 77], '');
+text(93, 80.6, 'pomiar pojemności raz w miesiącu', 'FontSize', 10, 'Color', kolor_tekstu, 'HorizontalAlignment', 'center');
 save_fig(fig, 'schemat_ukladu');
 end
 
@@ -57,34 +57,35 @@ end
 function schemat_modelu(S, P)
 fig = figure('Position', [40 40 1500 640]);
 ax = axes('Position', [0 0 1 1]); hold(ax, 'on'); axis(ax, 'off');
-xlim([0 150]); ylim([0 67]);
+xlim([0 154]); ylim([0 67]);
 text(75, 63.5, 'Model obiektu: obwód zastępczy ogniwa i model cieplny pakietu', 'FontSize', 18, ...
     'FontWeight', 'bold', 'Color', S.navy, 'HorizontalAlignment', 'center');
-text(36, 53, 'Ogniwo, model 1RC', 'FontSize', 14, 'FontWeight', 'bold', 'Color', S.blue, 'HorizontalAlignment', 'center');
-przewod([6 10], [36 36]); zrodlo_napiecia(14, 36, 'OCV(SOC)');
-przewod([18 24], [36 36]); rezystor(24, 36, 'R_0'); przewod([32 38], [36 36]);
-przewod([38 38], [30 42]); przewod([38 42], [42 42]); przewod([38 42], [30 30]);
-rezystor(42, 42, 'R_1'); kondensator(46, 30, 'C_1'); przewod([50 54], [42 42]); przewod([50 54], [30 30]);
-przewod([54 54], [30 42]); przewod([54 62], [36 36]);
-plot(6, 36, 'o', 'MarkerFaceColor', S.navy, 'Color', S.navy); plot(62, 36, 'o', 'MarkerFaceColor', S.navy, 'Color', S.navy);
+text(34, 56.5, 'Ogniwo, model 1RC', 'FontSize', 14, 'FontWeight', 'bold', 'Color', S.blue, 'HorizontalAlignment', 'center');
+przewod([6 10], [41 41]); zrodlo_napiecia(14, 41, 'OCV(SOC)');
+przewod([18 24], [41 41]); rezystor(24, 41, 'R_0'); przewod([32 38], [41 41]);
+przewod([38 38], [35 47]); przewod([38 42], [47 47]); przewod([38 42], [35 35]);
+rezystor(42, 47, 'R_1'); kondensator(46, 35, 'C_1'); przewod([50 54], [47 47]); przewod([50 54], [35 35]);
+przewod([54 54], [35 47]); przewod([54 62], [41 41]);
+plot(6, 41, 'o', 'MarkerFaceColor', S.navy, 'Color', S.navy); plot(62, 41, 'o', 'MarkerFaceColor', S.navy, 'Color', S.navy);
 text(34, 24, sprintf('U = OCV(SOC) + U_1 + R_0 I,   \\tau = R_1C_1 = %d s', P.tau1), 'FontSize', 12, 'HorizontalAlignment', 'center');
 text(34, 19, sprintf('R_0 = %d m\\Omega,  R_1 = %d m\\Omega przy 25°C', 1000*P.R0_ref, 1000*P.R1_ref), 'FontSize', 12, 'HorizontalAlignment', 'center');
 text(34, 14, 'anoda: \phi = U_{an}(SOC) - I R_{an}(T, SOH)', 'FontSize', 12, 'HorizontalAlignment', 'center');
 text(34, 9, strrep(sprintf('pakiet %ds%dp: %d ogniw, %.0f Ah, %.1f kWh', P.ns, P.np, P.ns*P.np, P.Q_pack_Ah, P.E_pack_kWh), '.', ','), ...
     'FontSize', 12, 'HorizontalAlignment', 'center', 'Color', S.grey);
 
-text(112, 53, 'Model cieplny dwuwęzłowy', 'FontSize', 14, 'FontWeight', 'bold', 'Color', S.orange, 'HorizontalAlignment', 'center');
-wezel_cieplny(88, 38, 'T_c', 'rdzeń', S.red, -1); wezel_cieplny(118, 38, 'T_s', 'powierzchnia', S.orange, 1);
-przewod([92 100], [38 38]); rezystor(100, 38, ''); przewod([108 114], [38 38]);
-text(104, 42.5, sprintf('G_{cs} = %d W/K', P.Gcs), 'FontSize', 11, 'HorizontalAlignment', 'center');
-strzalka([88 50], [88 42], 'I^2R_0 + U_1^2/R_1');
-przewod([122 133], [38 38]); text(134.5, 38, 'T_a', 'FontSize', 13, 'FontWeight', 'bold');
-text(127.5, 40.5, sprintf('G_{amb} = %d W/K', P.Gamb), 'FontSize', 11, 'HorizontalAlignment', 'center');
-strzalka([118 34], [118 26], '');
-blok(102, 18, 32, 8, {strrep(sprintf('chiller %.1f kW, T_{chill} = %d°C', P.Qcool_max/1000, P.T_chill), '.', ',')}, S.blue);
-text(112, 12, 'C_c dT_c/dt = Q_{gen} - G_{cs}(T_c - T_s)', 'FontSize', 12, 'HorizontalAlignment', 'center');
-text(112, 7, 'C_s dT_s/dt = G_{cs}(T_c - T_s) - G_{amb}(T_s - T_a) - Q_{chl}', 'FontSize', 12, 'HorizontalAlignment', 'center');
-text(112, 2, sprintf('C_c = %.0f kJ/K,  C_s = %.0f kJ/K', P.Cc/1000, P.Cs/1000), 'FontSize', 11, 'HorizontalAlignment', 'center', 'Color', S.grey);
+text(112, 56.5, 'Model cieplny dwuwęzłowy', 'FontSize', 14, 'FontWeight', 'bold', 'Color', S.orange, 'HorizontalAlignment', 'center');
+wezel_cieplny(88, 43, 'T_c', 'rdzeń', S.red, -1); wezel_cieplny(118, 43, 'T_s', 'powierzchnia', S.orange, 1);
+przewod([92 100], [43 43]); rezystor(100, 43, ''); przewod([108 114], [43 43]);
+text(104, 47.5, sprintf('G_{cs} = %d W/K', P.Gcs), 'FontSize', 11, 'HorizontalAlignment', 'center');
+strzalka([88 55], [88 47], 'I^2R_0 + U_1^2/R_1');
+przewod([122 126], [43 43]); rezystor(126, 43, ''); przewod([134 138], [43 43]);
+text(139.5, 43, 'T_a', 'FontSize', 13, 'FontWeight', 'bold');
+text(130, 47.5, sprintf('G_{amb} = %d W/K', P.Gamb), 'FontSize', 11, 'HorizontalAlignment', 'center');
+strzalka([118 39], [118 31], '');
+blok(102, 23, 32, 8, {strrep(sprintf('chiller %.1f kW, T_{chill} = %d°C', P.Qcool_max/1000, P.T_chill), '.', ',')}, S.blue);
+text(112, 16, 'C_c dT_c/dt = Q_{gen} - G_{cs}(T_c - T_s)', 'FontSize', 12, 'HorizontalAlignment', 'center');
+text(112, 11, 'C_s dT_s/dt = G_{cs}(T_c - T_s) - G_{amb}(T_s - T_a) - Q_{chl}', 'FontSize', 12, 'HorizontalAlignment', 'center');
+text(112, 6, sprintf('C_c = %.0f kJ/K,  C_s = %.0f kJ/K', P.Cc/1000, P.Cs/1000), 'FontSize', 11, 'HorizontalAlignment', 'center', 'Color', S.grey);
 save_fig(fig, 'schemat_modelu');
 end
 

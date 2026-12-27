@@ -42,11 +42,11 @@ for k = 1:2
     ch = L{k}.t > 0;
     plot(100*L{k}.soc(ch), L{k}.I(ch).*L{k}.V(ch)*P.ns/1000, 'Color', S.col(st{k}), 'DisplayName', ['model ' S.short(st{k})]);
 end
-cr = {S.grey, S.orange, S.red};
-ha = {'right', 'left', 'left'}; va = {'bottom', 'top', 'top'};
+cr = {[0.45 0.45 0.45], [0.3 0.3 0.3], [0.1 0.1 0.1]}; ls = {'--', '-.', ':'};
+ha = {'center', 'left', 'left'}; va = {'bottom', 'top', 'top'};
 for k = 1:height(Tref)
-    yline(Tref.P_avg_10_80_kW(k), '--', [Tref.vehicle{k} ', średnio'], 'Color', cr{k}, 'LabelHorizontalAlignment', ha{k}, ...
-        'LabelVerticalAlignment', va{k}, 'FontSize', 10, 'HandleVisibility', 'off');
+    yline(Tref.P_avg_10_80_kW(k), ls{k}, [Tref.vehicle{k} ', średnio'], 'Color', cr{k}, 'LabelHorizontalAlignment', ha{k}, ...
+        'LabelVerticalAlignment', va{k}, 'FontSize', 10, 'LineWidth', 1.3, 'HandleVisibility', 'off');
 end
 xlabel('SOC [%]'); ylabel('Moc ładowania [kW]'); xlim([10 80]); ylim([0 160]);
 legend('Location', 'southwest');

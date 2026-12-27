@@ -65,12 +65,14 @@ tiledlayout(1, 3, 'TileSpacing', 'compact', 'Padding', 'compact');
 nexttile; hold on
 th = linspace(0, 2*pi, 200); m = 1/max(Ms(:, 2, 3));
 fill(-1 + m*cos(th), m*sin(th), S.grey, 'FaceAlpha', 0.25, 'EdgeColor', 'none', 'DisplayName', 'obszar omijany przez GS');
-for q = {5, S.orange; 10, S.blue; 13, S.green}'
+% 10 K i 13 K się pokrywają: 10 K szeroko pod spodem, 13 K przerywaną na wierzchu
+for q = {10, S.blue, '-', 5, ' (= 13 K)'; 5, S.orange, '-', 2, ''; 13, S.green, '--', 2, ''}'
     L = loop_tf(P, q{1}, 0.3, 1, zeros(1, 4), w);
-    plot(real(L), imag(L), 'Color', q{2}, 'DisplayName', sprintf('GS, \\rho = %d K', q{1}));
+    plot(real(L), imag(L), q{3}, 'Color', q{2}, 'LineWidth', q{4}, ...
+        'DisplayName', sprintf('GS, \\rho = %d K%s', q{1}, q{5}));
 end
 plot(-1, 0, 'k+', 'MarkerSize', 11, 'LineWidth', 2, 'HandleVisibility', 'off');
-axis equal; xlim([-2 1]); ylim([-2.2 0.8]); xlabel('Re L'); ylabel('Im L');
+axis equal; xlim([-2 1]); ylim([-2.2 1.05]); xlabel('Re L'); ylabel('Im L');
 title('Wykres Nyquista'); legend('Location', 'southwest');
 nexttile; hold on
 cl = {S.purple, S.green}; nz = {'PI', 'GS'};
@@ -79,6 +81,8 @@ for g = 1:2
         'FaceAlpha', 0.2, 'EdgeColor', 'none', 'HandleVisibility', 'off');
     plot(rr, dm(:,g,1)/60, 'Color', cl{g}, 'DisplayName', nz{g});
 end
+fill(nan(1, 3), nan(1, 3), S.grey, 'FaceAlpha', 0.25, 'EdgeColor', 'none', ...
+    'DisplayName', sprintf('pasmo: %d losowych parametrów', N));
 xlim([4 20]); xlabel('\rho = T_s - T_{chill} [K]'); ylabel('Zapas opóźnienia [min]'); ylim([0 inf]);
 title('Dopuszczalne opóźnienie w pętli'); legend('Location', 'northeast');
 nexttile; hold on

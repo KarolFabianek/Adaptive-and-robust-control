@@ -45,17 +45,21 @@ for Ta = [0 35]
             case 'I'
                 plot(a.t/60, a.I, 'Color', S.orange); plot(b.t/60, b.I, 'Color', S.blue);
                 ylabel('Prąd pakietu [A]'); title('Prąd ładowania (ujemny: jazda)');
-                legend(S.label('STD_90'), S.label('LIFE'), 'Location', 'southeast');
+                legend('STD-90 (typowy BMS)', 'LIFE (limit anody, podgrzewanie)', 'Location', 'southeast');
                 text(tmin + 0.5, 270, 'dojazd do ładowarki', 'Color', [0.35 0.35 0.35], 'FontSize', 10);
             case 'Tc'
                 plot(a.t/60, a.Tc, 'Color', S.orange); plot(b.t/60, b.Tc, 'Color', S.blue);
                 plot(b.t/60, b.Tc_hat, ':', 'Color', S.navy, 'LineWidth', 2.5);
                 yline(P.T_lim, '--', 'limit 40°C', 'Color', S.red, 'HandleVisibility', 'off');
                 ylabel('T_c [°C]'); title('Temperatura rdzenia');
-                legend('STD-90', 'LIFE', 'LIFE, estymata obserwatora', 'Location', 'best');
+                ylim([min([a.Tc; b.Tc]) - 3, P.T_lim + 4]);
+                legend('STD-90', 'LIFE', 'LIFE, estymata obserwatora', 'Location', 'southeast', 'NumColumns', 3);
             case 'phi'
                 plot(a.t/60, 1000*a.phi, 'Color', S.orange); plot(b.t/60, 1000*b.phi, 'Color', S.blue);
-                yline(0, '--', 'próg litowania', 'Color', S.red, 'LabelVerticalAlignment', 'bottom');
+                yline(0, '--', 'próg litowania', 'Color', S.red, 'LabelVerticalAlignment', 'top', ...
+                    'LabelHorizontalAlignment', 'left', 'HandleVisibility', 'off');
+                ph = 1000*[a.phi(a.t > 0); b.phi(b.t > 0)];
+                ylim([min(-40, min(ph) - 15), max(ph) + 15]);
                 ylabel('\phi_{an} [mV]'); title('Potencjał anody względem Li/Li^+');
             case 'u'
                 plot(a.t/60, a.u, 'Color', S.orange); plot(b.t/60, b.u, 'Color', S.blue);
@@ -68,27 +72,42 @@ for Ta = [0 35]
 end
 
 %% Zestawienie: czas ładowania i utrata pojemności w funkcji temperatury
-fig = figure('Position', [80 80 1200 470]);
+fig = figure('Position', [80 80 1250 500]);
 tiledlayout(1, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
+ls = {'-', '--', '-.', ':', '-', '-'}; mk = {'o', 's', '^', 'd', 'o', 'p'};
+ab = strcmp(R.strategy, 'STD_90') & ~R.done;
+% CC, PI i GS mają ten sam profil prądu i identyczny czas ładowania: jedna seria
 nexttile; hold on
-for i = 1:numel(strategies)
-    k = strcmp(R.strategy, strategies{i});
-    plot(R.Ta_C(k), R.t_charge_min(k), '-o', 'Color', S.col(strategies{i}), ...
-        'MarkerFaceColor', S.col(strategies{i}), 'DisplayName', S.short(strategies{i}));
+k = strcmp(R.strategy, 'CC');
+plot(R.Ta_C(k), R.t_charge_min(k), '-o', 'Color', S.grey, 'MarkerFaceColor', S.grey, 'MarkerSize', 7, ...
+    'DisplayName', 'CC, PI i GS (ten sam profil prądu)');
+for st = {'GS_SAFE', 'STD_90', 'LIFE'}
+    i = find(strcmp(strategies, st{1}));
+    k = strcmp(R.strategy, st{1}) & R.done;
+    plot(R.Ta_C(k), R.t_charge_min(k), 'LineStyle', ls{i}, 'Marker', mk{i}, 'Color', S.col(st{1}), ...
+        'MarkerFaceColor', S.col(st{1}), 'MarkerSize', 7, 'DisplayName', S.short(st{1}));
 end
-k = strcmp(R.strategy, 'STD_90') & ~R.done;
-if any(k)
-    text(R.Ta_C(k) + 1, R.t_charge_min(k) - 3, 'przerwano po 120 min', 'FontSize', 10, 'Color', S.orange);
+if any(ab)
+    k = strcmp(R.strategy, 'STD_90');
+    plot(R.Ta_C(k), R.t_charge_min(k), '-', 'Color', S.orange, 'HandleVisibility', 'off');
+    plot(R.Ta_C(ab), R.t_charge_min(ab), 'o', 'MarkerSize', 10, 'Color', S.orange, 'MarkerFaceColor', 'w', ...
+        'LineWidth', 2, 'DisplayName', 'STD-90, przerwano po 120 min');
 end
-xlabel('Temperatura otoczenia [°C]'); ylabel('Czas ładowania [min]');
+xlabel('Temperatura otoczenia [°C]'); ylabel('Czas ładowania [min]'); ylim([0 130]); xlim([-13 43]);
 legend('Location', 'northeast'); title('Czas ładowania od 20 do 80% SOC');
 nexttile; hold on
 for i = 1:numel(strategies)
-    k = strcmp(R.strategy, strategies{i});
-    plot(R.Ta_C(k), R.dQ_session_ppm(k), '-o', 'Color', S.col(strategies{i}), ...
-        'MarkerFaceColor', S.col(strategies{i}));
+    k = strcmp(R.strategy, strategies{i}) & R.done;
+    plot(R.Ta_C(k), R.dQ_session_ppm(k), 'LineStyle', ls{i}, 'Marker', mk{i}, 'Color', S.col(strategies{i}), ...
+        'MarkerFaceColor', S.col(strategies{i}), 'MarkerSize', 7, 'DisplayName', S.short(strategies{i}));
 end
-set(gca, 'YScale', 'log');
+if any(ab)
+    plot(R.Ta_C(ab), R.dQ_session_ppm(ab), 'o', 'MarkerSize', 10, 'Color', S.orange, 'MarkerFaceColor', 'w', ...
+        'LineWidth', 2, 'HandleVisibility', 'off');
+    text(R.Ta_C(ab) + 1.5, R.dQ_session_ppm(ab), 'STD-90: przerwano, SOC poniżej 80%', 'FontSize', 10, 'Color', S.orange);
+end
+set(gca, 'YScale', 'log'); ylim([1 1e4]); xlim([-13 43]);
+legend('Location', 'northeast', 'NumColumns', 2);
 xlabel('Temperatura otoczenia [°C]'); ylabel('Utrata pojemności na sesję [ppm]');
 title('Zużycie baterii na jedno szybkie ładowanie');
 save_fig(fig, 'e02_summary');
