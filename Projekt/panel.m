@@ -74,7 +74,7 @@ app.fig.CloseRequestFcn = @close_app;
         tp = uipanel(gl, 'Title', 'Weryfikacja', 'FontWeight', 'bold', 'BackgroundColor', 'w');
         tp.Layout.Row = 2; tp.Layout.Column = 2;
         tg = uigridlayout(tp, [2 1], 'RowHeight', {'fit', '1x'}, 'BackgroundColor', 'w');
-        uilabel(tg, 'Text', ['Przycisk „Uruchom testy” wykonuje 26 testów poprawności: bilans energii i ładunku, ' ...
+        uilabel(tg, 'Text', ['Przycisk „Uruchom testy” wykonuje 28 testów poprawności: bilans energii i ładunku, ' ...
             'zbieżność, fazę CV, obserwator, kalibrację starzenia, moduły i metodę wieloskalową.'], 'WordWrap', 'on');
         t.log = uitextarea(tg, 'Editable', 'off', 'FontName', 'Consolas', 'FontSize', 11, ...
             'Value', {'Wynik testów pojawi się tutaj.'});
@@ -85,7 +85,7 @@ app.fig.CloseRequestFcn = @close_app;
         action_button(bg, 'Folder wyników', @(~, ~) open_file(fullfile(root, 'results')), S.blue);
         action_button(bg, 'Projekt na GitHubie', @(~, ~) web('https://github.com/KarolFabianek/Adaptive-and-robust-control', '-browser'), S.green);
         function run_tests_cb(~, ~)
-            d = uiprogressdlg(app.fig, 'Title', 'Testy', 'Message', '26 testów, około 40 s', 'Indeterminate', 'on');
+            d = uiprogressdlg(app.fig, 'Title', 'Testy', 'Message', '28 testów, około 40 s', 'Indeterminate', 'on');
             [txt, ok] = evalc('run_tests()');
             close(d);
             lines = strtrim(splitlines(txt));
@@ -168,6 +168,7 @@ app.fig.CloseRequestFcn = @close_app;
         simulate_tab();
 
         function simulate_tab(~, ~)
+            if nothing_selected(t.list), return, end
             play(false);
             arrayfun(@(a) cla(a), t.ax); D = {};
             Q = P;
@@ -246,6 +247,7 @@ app.fig.CloseRequestFcn = @close_app;
         t.button = compute_button(side, @simulate_tab);
         simulate_tab();
         function simulate_tab(~, ~)
+            if nothing_selected(t.list), return, end
             arrayfun(@(a) cla(a), t.ax);
             C = climate_profile(t.cl.Value, t.src.Value); doy = (round(t.m.Value) - 0.5)*365/12;
             for s = t.list.Value
@@ -282,6 +284,7 @@ app.fig.CloseRequestFcn = @close_app;
         text(t.ax(1), 0.5, 0.5, 'Wybierz strategie i kliknij „Oblicz”', 'Units', 'normalized', ...
             'HorizontalAlignment', 'center', 'FontSize', 14, 'Color', S.grey);
         function simulate_tab(~, ~)
+            if nothing_selected(t.list), return, end
             arrayfun(@(a) cla(a), t.ax); D = {};
             Q = P; Q.km_per_day = t.km.Value; Q.dc_per_month = round(t.dc.Value);
             C = climate_profile(t.cl.Value, t.src.Value);
@@ -301,10 +304,10 @@ app.fig.CloseRequestFcn = @close_app;
             plot(t.ax(1), [0; M.t_years], 100*soh_reference(P, [0; M.t_years]), '--', 'Color', S.grey, 'DisplayName', 'trajektoria odniesienia');
             t.ax(2).YLim = [0 1.05];
             t.tab.Data = format_table(D);
-            Dn = cell2mat(t.tab.Data(:, 2));
-            removeStyle(t.tab);
-            if ~isempty(Dn)
-                addStyle(t.tab, uistyle('FontColor', S.red, 'FontWeight', 'bold'), 'cell', [find(Dn < 80), 2*ones(nnz(Dn < 80), 1)]);
+            low = find([D{:, 2}] < 80);
+            removeStyle(t.tab); center_table(t.tab);
+            if ~isempty(low)
+                addStyle(t.tab, uistyle('FontColor', S.red, 'FontWeight', 'bold'), 'cell', [low(:), repmat(2, numel(low), 1)]);
             end
         end
     end
@@ -511,6 +514,10 @@ app.fig.CloseRequestFcn = @close_app;
     function h = strategy_list(p, k, v)
         uilabel(p, 'Text', 'Strategie (Ctrl, aby wybrać kilka)', 'FontWeight', 'bold');
         h = uilistbox(p, 'Items', values(S.label, k), 'ItemsData', k, 'Multiselect', 'on', 'Value', v);
+    end
+    function e = nothing_selected(h)
+        e = isempty(h.Value);
+        if e, uialert(app.fig, 'Zaznacz co najmniej jedną strategię na liście.', 'Brak strategii', 'Icon', 'warning'); end
     end
     function h = numeric_field(p, tx, v, l)
         uilabel(p, 'Text', tx);
