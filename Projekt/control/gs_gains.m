@@ -9,7 +9,7 @@ function [Kp, Ki, k] = gs_gains(P, Ts, gs)
 %   czyli stałe wzmocnienie pętli otwartej.
 if gs
     rho = max(Ts - P.T_chill, P.rho0/P.gs_max);
-    k = min(P.gs_max, max(P.gs_min, P.rho0/rho));
+    k = min(P.gs_max, max(P.gs_min, P.rho0./rho));
 else
     k = 1;
 end

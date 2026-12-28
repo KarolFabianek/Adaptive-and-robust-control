@@ -8,6 +8,6 @@ function u = smc_controller(P, Ts, Tc_hat, Qgen_hat, Tref, Ta)
 K = 1; fi = 0.8;
 s = Ts - (Tref - Qgen_hat/P.Gcs);
 q0 = max(min(P.Qcool_max, P.Gcool*(Ts - P.T_chill)), 500);
-u_eq = (P.Gcs*(Tc_hat - Ts) - P.Gamb*(Ts - Ta))/q0;
+u_eq = (P.Gcs*(Tc_hat - Ts) - P.Gamb*(Ts - Ta))./q0;
 u = min(1, max(0, u_eq + K*min(1, max(-1, s/fi))));
 end
