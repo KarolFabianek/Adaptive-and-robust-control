@@ -207,6 +207,61 @@ nd = pareto_front([1 2 3 2 4 1], [3 2 1 3 1 4]);
 res(end+1,:) = {'T28 front Pareto: punkty niezdominowane 1, 2 i 3', isequal(nd(:)', logical([1 1 1 0 0 0])), ...
     mat2str(double(nd(:)'))};
 
+%% T29: próba stanowiskowa i pack_step to ten sam model pakietu, także po awarii
+D = design_regulators(P);
+sc = struct('dt', 1, 'Ta', 25, 'T0', 30, 't', (1:900)', 'Q', 3000*ones(900, 1), 'Tref', 28*ones(900, 1), ...
+    'theta', [ones(450, 1); 0.6*ones(450, 1)]);
+L = simulate_bench(P, D, 'LQI', sc);
+x = [30; 30; 0.3; 0]; e = 0;
+for k = 1:900
+    Pk = P; Pk.Gcool = sc.theta(k)*P.Gcool; Pk.Qcool_max = sc.theta(k)*P.Qcool_max;
+    I = fzero(@(I) pack_loss(Pk, x, I) - sc.Q(k), [0 600], optimset('TolX', 1e-10));   % prąd o stratach 3 kW
+    x = pack_step(Pk, x, I, L.u(k), 25, 1, 1);
+    e = max(e, max(abs(x(1:2)' - [L.Tc(k), L.Ts(k)])));
+end
+res(end+1,:) = {'T29 próba stanowiskowa zgodna z pack_step, awaria chłodzenia w połowie', e < 1e-6, sprintf('%.1e K', e)};
+
+%% T30: iteracja Riccatiego, przykład ze złotym podziałem i reszta równania DARE dla pakietu
+[k1, x1] = riccati_dare(1, 1, 1, 1);
+gr = (1 + sqrt(5))/2; d = D.lqi;
+r = d.Q + d.Ad'*d.X*d.Ad - d.Ad'*d.X*d.Bd/(d.R + d.Bd'*d.X*d.Bd)*(d.Bd'*d.X*d.Ad) - d.X;
+e = [abs(x1 - gr), abs(k1 - 1/gr), norm(r)/norm(d.X), max(abs(eig(d.Ad - d.Bd*d.K)))];
+res(end+1,:) = {'T30 LQI: rozwiązanie DARE i stabilna pętla', all(e(1:3) < 1e-9) && e(4) < 1, ...
+    sprintf('reszta %.1e, największy biegun %.4f', e(3), e(4))};
+
+%% T31: H-nieskończoność, norma pętli nie większa niż gamma, stabilność na brzegach niepewności
+h = D.hinf; Acl = D.A - D.B*h.K; Ccl = h.C1 - h.D12*h.K; g = 0;
+for w = [0 logspace(-6, 2, 400)], g = max(g, norm(Ccl*((1i*w*eye(3) - Acl)\h.B1))); end
+po = -inf;
+for a = [-1 1]*D.W.r_gain
+    for b = [-1 0 1]*D.W.r_Gcs*P.Gcs
+        po = max(po, max(real(eig(D.A + b*[-1 1 0; 0 0 0; 0 0 0]/P.Cc + b*[0 0 0; 1 -1 0; 0 0 0]/P.Cs - (1 + a)*D.B*h.K))));
+    end
+end
+res(end+1,:) = {'T31 H-nieskończoność: norma pętli do gamma = 1, wzmocnienie +-67% i Gcs +-20%', g <= h.gamma && po < 0, ...
+    sprintf('norma %.3f', g)};
+
+%% T32: MRAC, funkcja Lapunowa i estymata sprawności chłodzenia przed awarią i po niej
+M = D.mrac; r = M.Am'*M.P + M.P*M.Am;
+L = simulate_bench(P, D, 'MRAC', bench_scenario(0.6), [1 1 1 1 1 15 0]);
+e = [abs(L.eta(7100) - 1), abs(L.eta(end) - 0.6)];
+res(end+1,:) = {'T32 MRAC: P > 0, pochodna V ujemna, estymata sprawności 100% i 60%', ...
+    min(eig(M.P)) > 0 && max(eig(r)) < 0 && all(e < 0.01), sprintf('%.3f i %.3f', L.eta(7100), L.eta(end))};
+
+%% T33: trzy modele Simulink tylko ze standardowych bloków, model E09 jako próba kontrolna
+[n1, z1] = slx_blocks({'btms_bloki', 'btms_regulatory', 'btms_10_lat'}); [~, z2] = slx_blocks({'btms_life_simulink'});
+res(end+1,:) = {'T33 modele z bloczków bez MATLAB Function i S-Function', z1 == 0 && z2 > 0 && n1 > 800, ...
+    sprintf('%d bloków, funkcji %d', n1, z1)};
+
+%% T34: tablice obciążenia modelu btms_10_lat aktualne i zgodne z simulate_day
+W = load(fullfile(fileparts(fileparts(mfilename('fullpath'))), 'data', 'soh_tables.mat')); Lt = W.tab.LIFE_PRO_dubaj;
+C = climate_profile('dubaj'); cfg = apply_lambda(P, strategy_config(P, 'LIFE_PRO'), 1); doy = 6.5*365/12;
+st = simulate_day(P, P, cfg, init_state(ambient_temp(C, doy, 0, 0), cfg.soc_ac, 1), C, doy, false);
+[~, D1] = simulate_day(P, P, cfg, st, C, doy, false); [~, D2] = simulate_day(P, P, cfg, st, C, doy, true);
+S1 = (365/12 - P.dc_per_month)*D1.S + P.dc_per_month*D2.S;
+e = max(abs(S1 - squeeze(Lt.S(7, end, end, :))'));
+res(end+1,:) = {'T34 tablice pętli SOH zgodne z modelem doby i parametrami P', isequaln(W.P, P) && e < 1e-9, sprintf('%.1e', e)};
+
 ok = all(cell2mat(res(:,2)));
 for k = 1:size(res, 1)
     if res{k,2}, tag = '[OK]  '; else, tag = '[BŁĄD]'; end
@@ -215,4 +270,24 @@ end
 fprintf('  Wynik: %d/%d testów zaliczonych\n', nnz(cell2mat(res(:,2))), size(res, 1));
 T = cell2table(res, 'VariableNames', {'test','passed','value'});
 save_csv(T, 'tests');
+end
+
+function [n, z] = slx_blocks(models)
+% Liczba bloków i bloków z kodem w plikach slx (bez uruchamiania Simulinka)
+n = 0; z = 0; root = fileparts(fileparts(mfilename('fullpath')));
+for k = 1:numel(models)
+    d = tempname; mkdir(d); cl = onCleanup(@() rmdir(d, 's'));
+    unzip(fullfile(root, 'simulink', [models{k} '.slx']), d);
+    F = [dir(fullfile(d, 'simulink', 'blockdiagram.xml')); dir(fullfile(d, 'simulink', 'systems', '*.xml'))];
+    for i = 1:numel(F)
+        t = regexp(fileread(fullfile(F(i).folder, F(i).name)), '<Block BlockType="([^"]+)"', 'tokens'); t = [t{:}];
+        n = n + numel(t); z = z + nnz(ismember(t, {'S-Function', 'Fcn', 'MATLABFcn', 'MATLABSystem', 'M-S-Function'}));
+    end
+    clear cl
+end
+end
+
+function q = pack_loss(P, x, I)
+[~, y] = pack_step(P, x, I, 0, 25, 1, 1);
+q = y(2);
 end

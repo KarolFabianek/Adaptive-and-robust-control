@@ -9,6 +9,7 @@ function [T, info] = simulate_lifetime(P, strategy, climate, opts, Pc)
 %     opts.dT_amb  przesunięcie temperatury klimatu [K] (domyślnie 0)
 %     opts.years   horyzont [lata] (domyślnie P.years)
 %     opts.sensor  czujniki pomiaru pojemności, [] to pomiar idealny (capacity_estimator)
+%     opts.gain_bias względny błąd czujnika prądu przy pomiarze idealnym (domyślnie 0)
 %     opts.mod     funkcja cfg = mod(cfg) zmieniająca strategię (E12)
 %     opts.daily   true: symulacja każdego dnia roku zamiast dni reprezentatywnych (E19)
 %     Pc           parametry modelu znane regulatorom (domyślnie P)
@@ -31,6 +32,7 @@ if ~isfield(opts, 'seed'), opts.seed = 1; end
 if ~isfield(opts, 'dT_amb'), opts.dT_amb = 0; end
 if ~isfield(opts, 'years'), opts.years = P.years; end
 if ~isfield(opts, 'sensor'), opts.sensor = []; end
+if ~isfield(opts, 'gain_bias'), opts.gain_bias = 0; end
 if ~isfield(opts, 'daily'), opts.daily = false; end
 
 if isstruct(climate), C = climate; else, C = climate_profile(climate); end
@@ -85,7 +87,7 @@ for m = 1:n_m
 
     % Pomiar pojemności przez BMS i nadrzędna pętla SOH
     t_y = m/12;
-    SOH_meas = capacity_estimator(P, SOH, rs, opts.sensor);
+    SOH_meas = capacity_estimator(P, SOH*(1 + opts.gain_bias), rs, opts.sensor);
     [sup, lam] = soh_supervisor(Pc, sup, SOH_meas, t_y);
     if cfg.adaptive
         cfg = opts.mod(apply_lambda(Pc, cfg, lam));

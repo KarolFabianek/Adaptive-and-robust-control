@@ -1,10 +1,11 @@
 %% LAB 5. Modele Simulink: szybkie ładowanie ze strategią LIFE
 % Sterowanie adaptacyjne i odporne, BTMS. Karol Fabianek, Paweł Fortuna
 %
-% Cel: uruchomić dwa modele Simulink, obejrzeć sygnały w blokach Scope
+% Cel: uruchomić trzy modele Simulink, obejrzeć sygnały w blokach Scope
 % i porównać wyniki ze skryptem MATLAB. Laboratorium wymaga Simulinka.
 % Model btms_life_simulink używa bloków MATLAB Function (sekcje 1 do 4).
-% Model btms_bloki składa się wyłącznie ze standardowych bloków (sekcja 5).
+% Modele btms_bloki (sekcja 5) i btms_10_lat (sekcja 6) składają się wyłącznie
+% ze standardowych bloków.
 % Pierwsza kompilacja modelu trwa dłużej niż kolejne uruchomienia.
 
 %% 1. Przygotowanie i budowa modelu
@@ -51,6 +52,16 @@ figure; plot(sb_out.log_t/60, sb_out.log_Tc, lg.t/60, lg.Tc, '--', 'LineWidth', 
 xlabel('Czas [min]'); ylabel('Temperatura rdzenia [°C]'); legend('Simulink z bloków', 'MATLAB');
 title('Model ze standardowych bloków i skrypt MATLAB');
 
+%% 6. Pętla SOH przez 10 lat ze standardowych bloków
+if ~exist(fullfile('simulink', 'btms_10_lat.slx'), 'file'), build_soh_blocks(); end
+soh_blocks_params('LIFE_PRO', 'dubaj');    % strategia, klimat, mnożnik starzenia, błąd czujnika prądu
+if usejava('desktop'), open_system(fullfile('simulink', 'btms_10_lat.slx')); else, load_system(fullfile('simulink', 'btms_10_lat.slx')); end
+% Dwuklik na podsystemie "Estymator RLS" albo "Regulator PI poziomu ochrony" pokazuje bloki w środku.
+s10 = sim('btms_10_lat');
+fprintf('10 lat:   SOH = %.1f %%, poziom ochrony na końcu = %.2f\n', 100*s10.log_SOH(end), s10.log_lambda(end));
+figure; plot(s10.log_t, 100*s10.log_SOH, s10.log_t, 100*s10.log_SOH_hat, '--', 'LineWidth', 1.5); grid on
+xlabel('Lata'); ylabel('SOH [%]'); legend('rzeczywisty', 'estymata RLS'); title('Pętla SOH ze standardowych bloków');
+
 %% ZADANIA
 % Z1. W bloku "Harmonogram GS k(rho)" ustaw tablicę samych jedynek (simp.gs_k_tab(:) = 1).
 %     Otrzymuje się zwykły regulator PI. Porównaj Tc,max przy Ta = 25°C.
@@ -63,3 +74,5 @@ title('Model ze standardowych bloków i skrypt MATLAB');
 % Z6. Wywołaj btms_blocks_params(-10, 'LIFE', 1, 900): 15 min jazdy z podgrzewaniem przed ładowaniem.
 %     Odczytaj z bloków Display czas ładowania, Tc,max i utratę pojemności w sesji.
 %     Powtórz dla 'STD_90' i porównaj wskazanie bloku "Wymaganie 4".
+% Z7. Wywołaj soh_blocks_params('LIFE_PRO', 'dubaj', 1.2) i soh_blocks_params('LIFE', 'dubaj', 1.2).
+%     O ile p.p. sprzężenie od SOH zmniejsza skutek szybszego starzenia?
