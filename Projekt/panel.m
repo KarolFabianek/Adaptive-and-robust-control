@@ -1,4 +1,4 @@
-function app = panel()
+function varargout = panel()
 %PANEL  BTMS Studio: interaktywna aplikacja projektu.
 %
 %   Zakładki:
@@ -36,6 +36,7 @@ app.anode = tab_anode();
 app.simulink = tab_simulink();
 app.gallery = tab_gallery();
 app.fig.CloseRequestFcn = @close_app;
+if nargout > 0, varargout = {app}; end
 
 %% Nagłówek
     function header(p)
@@ -539,7 +540,8 @@ app.fig.CloseRequestFcn = @close_app;
         function open_model(~, ~)
             if ~simulink_ready(), return, end
             try
-                set_parameters(); open_system(fullfile(root, 'simulink', [md{t.model.Value} '.slx']));
+                set_parameters(); [ok, msg] = open_model(md{t.model.Value});
+                if ~ok, uialert(app.fig, [msg ' Schemat pokazuje lista „Pokaż schemat”.'], 'Simulink', 'Icon', 'warning'); end
             catch err
                 uialert(app.fig, err.message, 'Simulink');
             end
@@ -680,6 +682,7 @@ app.fig.CloseRequestFcn = @close_app;
              'e25_simulink_pi', 'E25 Podsystem regulatora PI'
              'e25_simulink_rls', 'E25 Podsystem estymatora RLS'
              'e25_simulink_starzenie', 'E25 Podsystem starzenia'
+             'panel_simulink', 'BTMS Studio: zakładka Simulink'
              'macierz_wymagan', 'Macierz wymagań'
              'przeglad_wynikow', 'Przegląd wyników'
              'schemat_modelu', 'Schemat modelu'

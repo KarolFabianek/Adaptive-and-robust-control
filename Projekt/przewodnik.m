@@ -19,7 +19,7 @@ for k = start:numel(rozdz)
     if strcmp(tryb, 'auto') || k == numel(rozdz), continue, end
     if strcmpi(strtrim(input('\n  Enter: dalej, q: koniec  ', 's')), 'q'), return, end
 end
-fprintf('\n  Dalej: panel (aplikacja BTMS Studio), open_system(''simulink/btms_bloki.slx''), start_here, run_all.\n\n');
+fprintf('\n  Dalej: panel (aplikacja BTMS Studio), open_model btms_bloki (schemat Simulink), start_here, run_all.\n\n');
 end
 
 %% 1
@@ -292,7 +292,7 @@ B = readtable(fullfile(root, 'results', 'e24_simulink_blocks.csv'));
 C = readtable(fullfile(root, 'results', 'e25_simulink_10_lat.csv'));
 for f = {'e22_simulink_bloki', 'e24_simulink_bloki', 'e25_simulink_bloki'}, pokaz_obraz(k, root, f{1}); end
 wypisz_wniosek(sprintf(['Największe różnice względem skryptu: czas ładowania %.2f min, temperatura rdzenia %.3f K, SOH przez 10 lat %.2f p.p. ' ...
-    'Uruchomienie: panel, zakładka Simulink, albo open_system(''simulink/btms_10_lat.slx'').'], ...
+    'Uruchomienie: panel, zakładka Simulink, albo open_model btms_10_lat.'], ...
     max(abs(A.t_charge_blocks_min - A.t_charge_matlab_min)), max(B.max_dTc_K), max(C.max_dSOH_pp)));
 end
 

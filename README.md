@@ -125,6 +125,14 @@ Te same regulatory działają w modelu Simulink ze standardowych bloków. Temper
 
 ![Trwałość i koszt](Projekt/figures/e13_service_life.png)
 
+## Wersja 28.12.2026
+
+- Dwa nowe modele Simulink ze standardowych bloków: `btms_regulatory` (siedem regulatorów chłodzenia) i `btms_10_lat` (pętla SOH z estymatorem RLS i regulatorem PI).
+- Regulatory LQI, H∞, SMC i MRAC w jednej próbie z awarią chłodzenia (E24) oraz odporność pętli SOH na błędny model starzenia (E25).
+- BTMS Studio uruchamia modele Simulink i porównuje je ze skryptem.
+- Polecenie `open_model` otwiera schematy. Gdy Windows blokuje okno Simulinka, pokazuje obraz schematu.
+- Laboratorium 6 i testy T29 do T34, razem 34.
+
 ## Uruchomienie
 
 MATLAB R2026b bez dodatkowych toolboxów. Simulink tylko do modelu blokowego.
@@ -133,19 +141,22 @@ W Windows wystarczy dwukrotnie kliknąć `Projekt/URUCHOM.bat`. Otwiera MATLAB i
 
 ```matlab
 cd Projekt
+bms_setup      % ścieżki projektu, raz po starcie MATLAB-a
 przewodnik     % cały projekt krok po kroku, z wyjaśnieniami, około 10 min
 start_here     % menu pojedynczych eksperymentów
 panel          % BTMS Studio, interaktywna aplikacja (dodatek)
 run_all        % testy i wszystkie eksperymenty, około 100 min
-open_system('simulink/btms_bloki.slx')          % model Simulink ze standardowych bloków
-open_system('simulink/btms_regulatory.slx')     % porównanie regulatorów, standardowe bloki
-open_system('simulink/btms_10_lat.slx')         % pętla SOH przez 10 lat, standardowe bloki
-open_system('simulink/btms_life_simulink.slx')  % model Simulink z blokami MATLAB Function
+open_model btms_bloki                           % model Simulink ze standardowych bloków
+open_model btms_regulatory                      % porównanie regulatorów, standardowe bloki
+open_model btms_10_lat                          % pętla SOH przez 10 lat, standardowe bloki
+open_model btms_life_simulink                   % model Simulink z blokami MATLAB Function
 ```
 
 **BTMS Studio** (`panel`) to dodatkowa aplikacja z dziewięcioma zakładkami: przegląd wymagań i testy, szybkie ładowanie z cyfrowym bliźniakiem pakietu i odtwarzaniem sesji, doba użytkowania, 10 lat z pętlą SOH, projekt regulatora GS z suwakiem punktu pracy, porównanie metod sterowania, mapa bezpiecznego prądu anody, uruchamianie modeli Simulink z porównaniem ze skryptem i galeria wszystkich wykresów.
 
 ![BTMS Studio](Projekt/figures/panel.png)
+
+![Zakładka Simulink](Projekt/figures/panel_simulink.png)
 
 ## Eksperymenty
 

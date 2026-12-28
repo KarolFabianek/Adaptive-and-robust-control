@@ -652,7 +652,7 @@ Bloki Display na schemacie głównym pokazują po symulacji czas ładowania, T_c
 | LIFE, 35°C | 15 min | 21,11 i 21,12 min | 32,30 i 32,31°C | 52,7 i 52,8 mV | 0 i 0 ppm | 129,8 i 129,8 ppm |
 | STD-90, 0°C | 15 min | 46,65 i 46,67 min | 22,27 i 22,27°C | −5,0 i −5,0 mV | 46,8 i 46,9 ppm | 64,8 i 64,8 ppm |
 
-Czas ładowania różni się najwyżej o 0,03 min, temperatura rdzenia o 0,01 K, potencjał anody o 0,1 mV, a utrata pojemności o 0,1 ppm. Model blokowy potwierdza więc niezależnie od skryptu równania obiektu, regulatorów, fazy jazdy z podgrzewaniem i modelu starzenia. Podgrzewanie w czasie jazdy podnosi φ_min LIFE przy 0°C z 14,3 do 50,9 mV i skraca ładowanie o 4 min. Model otwiera polecenie `open_system('simulink/btms_bloki.slx')`. Przycisk Run sam przygotowuje parametry dla LIFE przy 0°C z dojazdem. Inną sesję ustawia `btms_blocks_params(Ta, strategia, SOH, czas_dojazdu_s)`.
+Czas ładowania różni się najwyżej o 0,03 min, temperatura rdzenia o 0,01 K, potencjał anody o 0,1 mV, a utrata pojemności o 0,1 ppm. Model blokowy potwierdza więc niezależnie od skryptu równania obiektu, regulatorów, fazy jazdy z podgrzewaniem i modelu starzenia. Podgrzewanie w czasie jazdy podnosi φ_min LIFE przy 0°C z 14,3 do 50,9 mV i skraca ładowanie o 4 min. Model otwiera polecenie `open_model btms_bloki`. Przycisk Run sam przygotowuje parametry dla LIFE przy 0°C z dojazdem. Inną sesję ustawia `btms_blocks_params(Ta, strategia, SOH, czas_dojazdu_s)`.
 
 Główna pętla (prąd i chłodzenie) jest poprowadzona liniami. Pozostałe sygnały przechodzą przez etykiety Goto i From o nazwach zmiennych, na przykład `[Tc]`, `[SOC]`, `[Tc_hat]`.
 
@@ -947,6 +947,7 @@ Projekt/
 │             build_btms_blocks.m, btms_blocks_params.m, run_simulink_blocks.m, btms_bloki.slx   E22, standardowe bloki
 │             build_bench_blocks.m, bench_blocks_params.m, run_bench_blocks.m, btms_regulatory.slx   E24, standardowe bloki
 │             build_soh_blocks.m, soh_load_tables.m, soh_blocks_params.m, run_soh_blocks.m, btms_10_lat.slx   E25, standardowe bloki
+│             open_model.m                    otwieranie schematów
 │             private/                        wspólne narzędzia do budowy schematów
 ├── tests/    run_tests.m
 ├── utils/    lin_interp.m, pareto_front.m, plot_style.m, save_fig.m, save_csv.m, num_pl.m, tern.m

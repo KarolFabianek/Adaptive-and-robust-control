@@ -26,7 +26,7 @@ simp.gs_rho_bp = -10:0.02:60;
 simp.gs_k_tab = arrayfun(@(r) min(P.gs_max, max(P.gs_min, P.rho0/max(r, P.rho0/P.gs_max))), simp.gs_rho_bp);
 
 %% 3. Otwarcie modelu i symulacja
-if usejava('desktop'), open_system(fullfile('simulink', [mdl '.slx'])); else, load_system(fullfile('simulink', [mdl '.slx'])); end
+open_model(mdl);
 % W oknie Simulinka: przycisk Run, potem dwuklik na bloku Scope "Temperatury i SOC".
 so = sim(mdl);
 x = so.log_x;
@@ -43,7 +43,7 @@ title('Temperatura rdzenia w modelu Simulink i w skrypcie MATLAB');
 %% 5. Model ze standardowych bloków (bez MATLAB Function)
 if ~exist(fullfile('simulink', 'btms_bloki.slx'), 'file'), build_btms_blocks(); end
 btms_blocks_params(Ta, 'LIFE', 1, 0);      % P i sb w przestrzeni roboczej, bez dojazdu (drive_s = 0)
-if usejava('desktop'), open_system(fullfile('simulink', 'btms_bloki.slx')); else, load_system(fullfile('simulink', 'btms_bloki.slx')); end
+open_model('btms_bloki');
 % Dwuklik na podsystemie "Pakiet 96s50p" albo "Regulator temperatury GS-PI" pokazuje bloki w środku.
 sb_out = sim('btms_bloki');
 fprintf('Bloki:    %.1f min, Tc,max = %.2f °C, phi_min = %.1f mV\n', sb_out.log_t(end)/60, max(sb_out.log_Tc), 1000*min(sb_out.log_phi(sb_out.log_I > 1)));
@@ -55,7 +55,7 @@ title('Model ze standardowych bloków i skrypt MATLAB');
 %% 6. Pętla SOH przez 10 lat ze standardowych bloków
 if ~exist(fullfile('simulink', 'btms_10_lat.slx'), 'file'), build_soh_blocks(); end
 soh_blocks_params('LIFE_PRO', 'dubaj');    % strategia, klimat, mnożnik starzenia, błąd czujnika prądu
-if usejava('desktop'), open_system(fullfile('simulink', 'btms_10_lat.slx')); else, load_system(fullfile('simulink', 'btms_10_lat.slx')); end
+open_model('btms_10_lat');
 % Dwuklik na podsystemie "Estymator RLS" albo "Regulator PI poziomu ochrony" pokazuje bloki w środku.
 s10 = sim('btms_10_lat');
 fprintf('10 lat:   SOH = %.1f %%, poziom ochrony na końcu = %.2f\n', 100*s10.log_SOH(end), s10.log_lambda(end));
