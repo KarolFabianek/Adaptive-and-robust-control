@@ -1,5 +1,5 @@
 function run_all(opts)
-%RUN_ALL  Uruchamia cały projekt: testy, eksperymenty E01 do E23 i podsumowanie.
+%RUN_ALL  Uruchamia cały projekt: testy, eksperymenty E01 do E25 i podsumowanie.
 %
 if nargin < 1, opts = struct(); end
 if ~isfield(opts, 'quick'), opts.quick = 0; end
@@ -44,8 +44,20 @@ if opts.simulink
         catch err
             warning('run_all:simulink', 'E22 pominięty, Simulink nie uruchomił się: %s', err.message);
         end
+        t = tic;
+        try
+            run_bench_blocks(); czas('E24, Simulink', t);
+        catch err
+            warning('run_all:simulink', 'Model regulatorów E24 pominięty, Simulink nie uruchomił się: %s', err.message);
+        end
+        t = tic;
+        try
+            run_soh_blocks(); czas('E25', t);
+        catch err
+            warning('run_all:simulink', 'E25 pominięty, Simulink nie uruchomił się: %s', err.message);
+        end
     else
-        fprintf(2, 'Simulink nie jest zainstalowany, eksperyment E09 pominięty.\n');
+        fprintf(2, 'Simulink nie jest zainstalowany, porównania E09, E22, E24 i E25 pominięte.\n');
     end
 end
 t = tic; exp10_robust_stability();    czas('E10', t);
@@ -61,6 +73,7 @@ t = tic; exp19_multiscale_check();    czas('E19', t);
 t = tic; exp20_climate_normals();     czas('E20', t);
 t = tic; exp21_charging_benchmark();  czas('E21', t);
 t = tic; exp23_charging_pareto();     czas('E23', t);
+t = tic; exp24_regulator_methods();   czas('E24', t);
 make_overview();
 make_requirements();
 write_summary(root, ok);
@@ -203,6 +216,32 @@ fprintf(fid, '\n| klimat | LIFE-PRO | LIFE-PRO z nastawami z frontu | różnica 
 for k = 1:height(Lt)
     fprintf(fid, '| %s | %.2f%% | %.2f%% | %+.2f p.p. | %.0f i %.0f kWh/rok |\n', Lt.climate{k}, Lt.SOH_10y_LIFE_PRO_pct(k), ...
         Lt.SOH_10y_tuned_pct(k), Lt.diff_pp(k), Lt.E_thermal_LIFE_PRO_kWh_per_year(k), Lt.E_thermal_tuned_kWh_per_year(k));
+end
+B = read_result('e24_bench'); Mg = read_result('e24_margins');
+fprintf(fid, ['\n## E24. Regulatory chłodzenia w próbie stanowiskowej\n\n' ...
+    'Skoki strat od 1 do 3 kW, zmiana Tref z 30 na 27°C, awaria 40%% chłodzenia. Najgorszy wynik dotyczy 200 losowych pakietów.\n\n' ...
+    '| regulator | RMS uchybu | największy uchyb po skoku strat | po awarii | najgorszy pakiet | zmienność u na godzinę | najgorszy zapas opóźnienia |\n|---|---:|---:|---:|---:|---:|---:|\n']);
+for k = 1:height(B)
+    j = strcmp(Mg.controller, B.controller{k}); dl = '-';
+    if any(j), dl = sprintf('%.0f s', Mg.delay_margin_worst_s(j)); end
+    fprintf(fid, '| %s | %.2f K | %.2f K | %.2f K | %.2f K | %.1f | %s |\n', strrep(strrep(B.controller{k}, '_', '-'), 'HINF', 'H∞'), ...
+        B.rms_load_K(k), B.peak_load_K(k), B.peak_fault_K(k), B.mc_peak_load_worst_K(k), B.activity_per_h(k), dl);
+end
+fs = fullfile(root, 'results', 'e24_simulink_blocks.csv');
+if isfile(fs)
+    fprintf(fid, '\nModel Simulink ze standardowych bloków: największa różnica Tc względem skryptu %.3f K.\n', max(readtable(fs).max_dTc_K));
+end
+f25 = fullfile(root, 'results', 'e25_simulink_10_lat.csv');
+if isfile(f25)
+    B = readtable(f25, 'TextType', 'char'); A = read_result('e25_aging_factor');
+    fprintf(fid, ['\n## E25. Pętla SOH przez 10 lat w Simulinku ze standardowych bloków\n\n' ...
+        '| klimat | strategia | SOH: bloki i skrypt | największa różnica SOH | Tc,max: bloki i skrypt |\n|---|---|---:|---:|---:|\n']);
+    for k = 1:height(B)
+        fprintf(fid, '| %s | %s | %.2f i %.2f%% | %.2f p.p. | %.1f i %.1f °C |\n', B.climate{k}, strrep(B.strategy{k}, '_', '-'), ...
+            B.SOH_blocks_pct(k), B.SOH_matlab_pct(k), B.max_dSOH_pp(k), B.Tc_max_blocks_C(k), B.Tc_max_matlab_C(k));
+    end
+    fprintf(fid, '\nStarzenie różne od modelu, Dubaj, SOH po 10 latach:\n\n| starzenie | STD-90 | LIFE | LIFE-ADAPT | LIFE-PRO |\n|---:|---:|---:|---:|---:|\n');
+    for k = 1:height(A), fprintf(fid, '| %.0f%% | %.1f%% | %.1f%% | %.1f%% | %.1f%% |\n', 100*A.aging_factor(k), A.STD_90(k), A.LIFE(k), A.LIFE_ADAPT(k), A.LIFE_PRO(k)); end
 end
 R = read_result('requirements_matrix');
 fprintf(fid, ['\n## Macierz wymagań (10 lat)\n\n' ...

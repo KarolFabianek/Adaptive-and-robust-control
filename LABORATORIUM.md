@@ -2,7 +2,7 @@
 
 Sterowanie ładowaniem i temperaturą baterii pojazdu elektrycznego z ograniczeniem starzenia.
 
-Pięć ćwiczeń w folderze `Projekt/lab/`. Każde ćwiczenie jest skryptem MATLAB podzielonym na sekcje `%%`, uruchamianym sekcja po sekcji skrótem **Ctrl+Enter** (*Run Section*). Na końcu każdego pliku są zadania do samodzielnego wykonania. Wydruki poniżej pochodzą z uruchomienia w MATLAB R2026b z Simulinkiem.
+Sześć ćwiczeń w folderze `Projekt/lab/`. Każde ćwiczenie jest skryptem MATLAB podzielonym na sekcje `%%`, uruchamianym sekcja po sekcji skrótem **Ctrl+Enter** (*Run Section*). Na końcu każdego pliku są zadania do samodzielnego wykonania. Wydruki poniżej pochodzą z uruchomienia w MATLAB R2026b z Simulinkiem.
 
 **Przygotowanie:** w MATLAB-ie ustaw folder bieżący na `Projekt` albo `Projekt/lab`. Skrypty same dodają potrzebne ścieżki.
 
@@ -13,6 +13,7 @@ Pięć ćwiczeń w folderze `Projekt/lab/`. Każde ćwiczenie jest skryptem MATL
 | 3 | `lab3_ladowanie_i_anoda.m` | ładowanie CC-CV, limit prądu z potencjału anody, podgrzewanie, aktywne ograniczenia | sterowanie z ograniczeniami, nadzór |
 | 4 | `lab4_trwalosc_10_lat.m` | 10 lat eksploatacji, pętla SOH (RLS i PI), wpływ klimatu | **adaptacja z estymacją (RLS), odporność** |
 | 5 | `lab5_simulink.m` | dwa modele Simulink (bloki MATLAB Function i same standardowe bloki), blok Scope, porównanie ze skryptem | implementacja w Simulinku |
+| 6 | `lab6_regulatory.m` | synteza LQI, H∞ i MRAC, wpływ wag, granica odporności, szybkość adaptacji, porównanie siedmiu regulatorów | **sterowanie optymalne, odporne i adaptacyjne** |
 
 ## Lab 1. Model obiektu
 
@@ -97,7 +98,7 @@ LIFE_PRO   SOH po 10 latach  81.5%, straty: kalendarzowe 10.7, cykliczne  7.8, l
 
 ## Lab 5. Simulink
 
-**Przebieg:** sekcje 1 do 4 budują model `btms_life_simulink.slx` (bloki MATLAB Function, harmonogram GS jako 1-D Lookup Table, stany w blokach Unit Delay) i porównują go ze skryptem. Sekcja 5 uruchamia model `btms_bloki.slx` zbudowany wyłącznie ze standardowych bloków (Integrator, Gain, Sum, Product, MinMax, Saturation, Switch, Memory, Lookup Table), całkowany w czasie ciągłym solverem ode45. Wywołanie `btms_blocks_params(Ta, 'LIFE', 1, 0)` ustawia sesję bez dojazdu, tak jak w skrypcie z sekcji 4. Czwarty argument to czas jazdy do ładowarki w sekundach (domyślnie 900).
+**Przebieg:** sekcje 1 do 4 budują model `btms_life_simulink.slx` (bloki MATLAB Function, harmonogram GS jako 1-D Lookup Table, stany w blokach Unit Delay) i porównują go ze skryptem. Sekcja 5 uruchamia model `btms_bloki.slx` zbudowany wyłącznie ze standardowych bloków (Integrator, Gain, Sum, Product, MinMax, Saturation, Switch, Memory, Lookup Table), całkowany w czasie ciągłym solverem ode45. Wywołanie `btms_blocks_params(Ta, 'LIFE', 1, 0)` ustawia sesję bez dojazdu, tak jak w skrypcie z sekcji 4. Czwarty argument to czas jazdy do ładowarki w sekundach (domyślnie 900). Sekcja 6 uruchamia model `btms_10_lat.slx`: pętlę SOH z estymatorem RLS i regulatorem PI, krok jednego miesiąca, także ze standardowych bloków.
 
 **Wynik w Command Window:**
 
@@ -106,9 +107,28 @@ Simulink: 1544 kroków, 25.7 min, Tc,max = 31.39 °C
 MATLAB:   25.7 min, Tc,max = 31.39 °C, największa różnica Tc = 5.0e-07 K
 Bloki:    25.7 min, Tc,max = 31.39 °C, phi_min = 14.3 mV
 MATLAB:   25.7 min, Tc,max = 31.39 °C, phi_min = 14.3 mV
+10 lat:   SOH = 81.5 %, poziom ochrony na końcu = 1.00
 ```
 
-**Wniosek:** oba modele i skrypt dają te same przebiegi. Różnica rzędu 10⁻⁷ K w pierwszym modelu wynika wyłącznie z interpolacji tablicy harmonogramu. Model ze standardowych bloków jest niezależną implementacją równań z innym solverem, a mimo to czas ładowania i temperatura rdzenia są zgodne co do 0,1 min i 0,01 K. Zadania Z4 do Z6 dotyczą tego modelu: litowanie przy strategii STD-90, wpływ anti-windupu oraz sesja z 15-minutowym dojazdem przy −10°C, odczytana z bloków Display (czas ładowania, T_c,max, utrata pojemności, wskaźnik wymagania 4).
+**Wniosek:** oba modele sesji i skrypt dają te same przebiegi. Różnica rzędu 10⁻⁷ K w pierwszym modelu wynika wyłącznie z interpolacji tablicy harmonogramu. Model ze standardowych bloków jest niezależną implementacją równań z innym solverem, a mimo to czas ładowania i temperatura rdzenia są zgodne co do 0,1 min i 0,01 K. Zadania Z4 do Z6 dotyczą tego modelu: litowanie przy strategii STD-90, wpływ anti-windupu oraz sesja z 15-minutowym dojazdem przy −10°C, odczytana z bloków Display (czas ładowania, T_c,max, utrata pojemności, wskaźnik wymagania 4). Zadanie Z7 dotyczy modelu `btms_10_lat`: przy starzeniu szybszym o 20% LIFE-PRO ma w Dubaju 78,3% SOH, a LIFE bez sprzężenia 71,8%.
+
+## Lab 6. Regulatory LQI, H∞ i MRAC
+
+**Przebieg:** model liniowy pakietu i jego sterowalność, iteracja równania Riccatiego, dobór wagi sterowania, granica niepewności dla H∞, szybkość adaptacji MRAC i wspólna próba z awarią chłodzenia.
+
+**Wynik w Command Window (fragment):**
+
+```
+LQI: K = [-0.690 -0.160 -0.00414], 1590 iteracji
+u_max = 0.05: największy uchyb 1.16 K, zmienność sterowania 12 na godzinę
+u_max = 0.25: największy uchyb 0.62 K, zmienność sterowania 32 na godzinę
+u_max = 1.00: największy uchyb 0.38 K, zmienność sterowania 80 na godzinę
+Niepewność +-40%: gamma_min = 0.557, gwarancja stabilności
+Niepewność +-67%: gamma_min = 0.876, gwarancja stabilności
+Niepewność +-90%: gamma_min = 1.077, brak gwarancji
+```
+
+**Wniosek:** waga sterowania wymienia dokładność na spokój napędu. Większa niepewność podnosi γ_min i powyżej 1 gwarancja znika, choć konkretny układ może nadal być stabilny. MRAC wymaga umiarkowanej szybkości adaptacji: zbyt mała nie nadąża za awarią, zbyt duża wywołuje drgania. Na końcu skryptu są trzy pytania.
 
 ## Sprawozdanie
 
@@ -116,4 +136,5 @@ MATLAB:   25.7 min, Tc,max = 31.39 °C, phi_min = 14.3 mV
 2. Lab 2: tabela Tc,max dla PI i GS, wykres harmonogramu, odpowiedzi na zadania Z1 do Z3.
 3. Lab 3: przebiegi prądu, temperatury rdzenia i potencjału anody przy 0°C, zależność czasu ładowania od zapasu potencjału (Z2).
 4. Lab 4: SOH po 10 latach dla wybranego klimatu, interpretacja przebiegu λ(t) i wpływ błędu czujnika prądu (Z5).
-5. Wnioski: kiedy adaptacja (GS, RLS) jest konieczna, a kiedy wystarcza regulator o stałych nastawach.
+5. Lab 6: tabela uchybów siedmiu regulatorów, wpływ wagi sterowania i odpowiedzi na trzy pytania.
+6. Wnioski: kiedy adaptacja (GS, RLS) jest konieczna, a kiedy wystarcza regulator o stałych nastawach.

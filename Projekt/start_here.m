@@ -2,7 +2,7 @@
 root = bms_setup();
 fprintf('\n  Sterowanie ładowaniem i temperaturą baterii pojazdu elektrycznego\n');
 fprintf('  -----------------------------------------------------------------\n');
-fprintf('   0  run_all                    cały projekt: testy i eksperymenty E01 do E23\n');
+fprintf('   0  run_all                    cały projekt: testy i eksperymenty E01 do E25\n');
 fprintf('   1  run_tests                  testy poprawności\n');
 fprintf('   2  exp01_model_maps           charakterystyki modelu i mapy starzenia\n');
 fprintf('   3  exp02_fast_charge          szybkie ładowanie, 6 strategii w 6 temperaturach\n');
@@ -30,14 +30,18 @@ fprintf('  24  exp23_charging_pareto      front Pareto parametrów szybkiego ła
 fprintf('  25  make_requirements          macierz spełnienia wymagań\n');
 fprintf('  26  panel                      BTMS Studio, interaktywna aplikacja (dodatek)\n');
 fprintf('  27  przewodnik                 cały projekt krok po kroku z wyjaśnieniami\n');
-fprintf('  28  make_diagrams              schematy układu sterowania i modelu pakietu\n\n');
+fprintf('  28  make_diagrams              schematy układu sterowania i modelu pakietu\n');
+fprintf('  29  exp24_regulator_methods    LQI, H-nieskończoność, SMC i MRAC na tle PI i GS (E24)\n');
+fprintf('  30  run_bench_blocks           regulatory E24 w Simulinku ze standardowych bloków\n');
+fprintf('  31  run_soh_blocks             pętla SOH przez 10 lat w Simulinku ze standardowych bloków (E25)\n\n');
 wybor = input('  Numer eksperymentu (Enter oznacza 0): ');
 if isempty(wybor), wybor = 0; end
 lista = {@run_all, @run_tests, @exp01_model_maps, @exp02_fast_charge, @exp03_gain_scheduling, ...
          @exp04_charge_temperature, @exp05_lifetime, @exp06_monte_carlo, @exp07_rls_identification, ...
          @exp08_nasa_validation, @run_simulink_validation, @exp10_robust_stability, @exp11_parking_protection, ...
          @exp12_ablation, @exp13_service_life, @exp14_sensitivity, @exp15_fault_tolerance, @exp16_soh_estimation, ...
-         @exp17_aging_literature, @exp18_module_uniformity, @exp19_multiscale_check, @exp20_climate_normals, @exp21_charging_benchmark, @run_simulink_blocks, @exp23_charging_pareto, @make_requirements, @panel, @przewodnik, @make_diagrams};
+         @exp17_aging_literature, @exp18_module_uniformity, @exp19_multiscale_check, @exp20_climate_normals, @exp21_charging_benchmark, @run_simulink_blocks, @exp23_charging_pareto, @make_requirements, @panel, @przewodnik, @make_diagrams, ...
+         @exp24_regulator_methods, @run_bench_blocks, @run_soh_blocks};
 if ~isscalar(wybor) || wybor ~= round(wybor) || wybor < 0 || wybor >= numel(lista)
     error('start_here:numer', 'Podaj liczbę całkowitą od 0 do %d.', numel(lista) - 1);
 end

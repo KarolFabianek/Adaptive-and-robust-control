@@ -1,4 +1,4 @@
-# Podsumowanie wyników (wygenerowane przez run_all.m, 2026-12-27 20:37, MATLAB R2026b)
+# Podsumowanie wyników (wygenerowane przez run_all.m, 2026-12-28 09:14, MATLAB R2026b)
 
 Testy poprawności: wszystkie zaliczone
 
@@ -189,6 +189,48 @@ Siatka 144 nastaw: limit prądu, margines potencjału anody, Tref ładowania, po
 | opole | 89,09% | 89,68% | +0,59 p.p. | 19 i 13 kWh/rok |
 | madryt | 85,57% | 86,04% | +0,47 p.p. | 16 i 13 kWh/rok |
 | dubaj | 81,52% | 81,74% | +0,22 p.p. | 458 i 454 kWh/rok |
+
+## E24. Regulatory chłodzenia w próbie stanowiskowej
+
+Skoki strat od 1 do 3 kW, zmiana Tref z 30 na 27°C, awaria 40% chłodzenia. Najgorszy wynik dotyczy 200 losowych pakietów.
+
+| regulator | RMS uchybu | największy uchyb po skoku strat | po awarii | najgorszy pakiet | zmienność u na godzinę | najgorszy zapas opóźnienia |
+|---|---:|---:|---:|---:|---:|---:|
+| PI | 2,38 K | 3,85 K | 1,29 K | 5,62 K | 0,5 | 803 s |
+| GS | 1,88 K | 3,19 K | 0,89 K | 4,87 K | 2,4 | 588 s |
+| GS-FF | 0,83 K | 1,35 K | 0,94 K | 2,82 K | 1,9 | - |
+| LQI | 0,16 K | 0,62 K | 0,20 K | 1,12 K | 32,0 | 51 s |
+| H∞ | 0,18 K | 0,55 K | 0,09 K | 1,06 K | 180,0 | 12 s |
+| SMC | 0,03 K | 0,21 K | 0,20 K | 0,81 K | 167,6 | - |
+| MRAC | 0,15 K | 0,60 K | 0,13 K | 1,01 K | 38,4 | - |
+
+Model Simulink ze standardowych bloków: największa różnica Tc względem skryptu 0,009 K.
+
+## E25. Pętla SOH przez 10 lat w Simulinku ze standardowych bloków
+
+| klimat | strategia | SOH: bloki i skrypt | największa różnica SOH | Tc,max: bloki i skrypt |
+|---|---|---:|---:|---:|
+| opole | STD-90 | 87,33 i 87,33% | 0,04 p.p. | 35,0 i 35,0 °C |
+| opole | LIFE-ADAPT | 89,08 i 89,09% | 0,01 p.p. | 32,5 i 32,5 °C |
+| opole | LIFE-PRO | 89,08 i 89,09% | 0,01 p.p. | 32,5 i 32,5 °C |
+| madryt | STD-90 | 83,42 i 83,44% | 0,02 p.p. | 35,3 i 35,4 °C |
+| madryt | LIFE-ADAPT | 85,56 i 85,57% | 0,01 p.p. | 32,7 i 32,7 °C |
+| madryt | LIFE-PRO | 85,56 i 85,57% | 0,01 p.p. | 32,7 i 32,7 °C |
+| dubaj | STD-90 | 68,83 i 68,82% | 0,03 p.p. | 41,6 i 41,6 °C |
+| dubaj | LIFE-ADAPT | 80,50 i 80,50% | 0,04 p.p. | 41,5 i 41,5 °C |
+| dubaj | LIFE-PRO | 81,51 i 81,52% | 0,04 p.p. | 33,0 i 33,0 °C |
+
+Starzenie różne od modelu, Dubaj, SOH po 10 latach:
+
+| starzenie | STD-90 | LIFE | LIFE-ADAPT | LIFE-PRO |
+|---:|---:|---:|---:|---:|
+| 70% | 78,1% | 83,5% | 82,0% | 82,9% |
+| 80% | 75,0% | 81,1% | 82,5% | 82,3% |
+| 90% | 71,9% | 78,8% | 82,0% | 82,6% |
+| 100% | 68,8% | 76,4% | 80,5% | 81,5% |
+| 110% | 65,8% | 74,1% | 78,8% | 80,0% |
+| 120% | 62,7% | 71,8% | 76,9% | 78,3% |
+| 130% | 59,7% | 69,4% | 75,4% | 76,7% |
 
 ## Macierz wymagań (10 lat)
 

@@ -687,6 +687,146 @@ Nastawy z frontu poprawiają SOH po 10 latach we wszystkich klimatach i zmniejsz
 
 ![Front Pareto](../figures/e23_charging_pareto.png)
 
+### E24. Regulatory optymalny, odporny i adaptacyjny w tej samej próbie
+
+Regulator chłodzenia projektu to GS-PI ze sprzężeniem w przód. E24 sprawdza, ile dają metody z teorii sterowania optymalnego, odpornego i adaptacyjnego. Siedem regulatorów pracuje z tym samym pakietem, obserwatorem i zakłóceniami (`control/design_regulators.m`, `sim/simulate_bench.m`).
+
+**Model do syntezy.** Stan x = [T_c − T_ref, T_s − T_ref, z], gdzie dz/dt = T_c − T_ref. Punkt pracy: ρ = T_s − T_chill = 9 K, u₀ = 0,5. Wzmocnienie chłodzenia jest proporcjonalne do ρ, więc regulator liniowy widzi je jako niepewność.
+
+| Regulator | Zasada | Nastawy |
+|---|---|---|
+| PI, GS | regulatory z wykładu | K_p, K_i, k = 17/ρ w granicach od 1 do 3 |
+| GS-FF | GS ze sprzężeniem w przód od strat | jak w strategii LIFE |
+| LQI | minimum Σ(x'Qx + Ru²) dla układu dyskretnego, dt = 1 s | wagi z reguły Brysona: 0,5 K, 60 K·s, 0,25 |
+| H∞ | sprzężenie od stanu, wzmocnienie L₂ do γ | niepewność wzmocnienia ±67% i G_cs ±20% |
+| SMC | powierzchnia s = T_s − (T_ref − Q/G_cs), warstwa graniczna 0,8 K | jak w E15 |
+| MRAC | LQI z jednym parametrem adaptowanym | szybkość adaptacji 0,025 |
+
+**LQI.** Wzmocnienie daje iteracja dyskretnego równania Riccatiego, wyprowadzona z zasady Bellmana:
+
+$$K = (R + B^T X B)^{-1} B^T X A, \qquad X \leftarrow Q + A^T X A - A^T X B K$$
+
+Iteracja zbiega po 1590 krokach do K = [−0,690; −0,160; −0,0041]. Wzmocnienia są ujemne, bo wzrost u obniża temperaturę. Test T30 sprawdza resztę równania i przykład skalarny, którego rozwiązaniem jest złoty podział. Funkcja `dlqr` z Control System Toolbox daje to samo rozwiązanie z różnicą względną 1,5·10⁻¹⁰. Projekt jej nie wymaga.
+
+**H∞.** Niepewność wzmocnienia i przewodności G_cs to sprzężenia Δ₁ i Δ₂ o normie do 1. Regulator u = −Kx powstaje z równania
+
+$$A^T X + X A - X\left(B_2 R^{-1} B_2^T - \gamma^{-2} B_1 B_1^T\right) X + C_1^T C_1 = 0$$
+
+Bisekcja szuka najmniejszego γ, a stałe skale d₁ i d₂ zmniejszają konserwatyzm. Wynik γ_min = 0,876 jest mniejszy od 1. Z twierdzenia o małym wzmocnieniu wynika stabilność dla każdej, także szybkozmiennej, niepewności z tego zbioru. Gwarancja dotyczy sprzężenia od prawdziwego stanu. Pętlę z obserwatorem sprawdza osobno siatka punktów pracy i losowych pakietów.
+
+**MRAC.** Model odniesienia x_m to pakiet nominalny z regulatorem LQI. Sterowanie i prawo adaptacji:
+
+$$u = (1 - \theta)\, u_{LQI}, \qquad \dot\theta = \Gamma\, u_{LQI}\, e^T P B, \qquad e = x - x_m, \qquad A_m^T P + P A_m = -Q_m$$
+
+Dla sprawności chłodzenia η funkcja V = e'Pe + η(θ − θ*)²/Γ, θ* = 1 − 1/η, ma pochodną −e'Q_m e. Uchyb od modelu maleje więc do zera, a 1/(1 − θ) jest estymatą sprawności chłodzenia. Dowód dotyczy układu bez nasycenia, szumu i opóźnienia napędu. W nasyceniu sterowania adaptacja stoi, a model odniesienia startuje ze stanu pakietu.
+
+**Próba stanowiskowa.** Trwa 3 h przy otoczeniu 25°C. Straty zmieniają się skokowo: 1, 3, 1,5 i 1 kW w 20., 60. i 150. minucie. T_ref spada z 30 do 27°C w 90. minucie. W 120. minucie chłodzenie traci 40% sprawności. Napęd ma stałą czasową 15 s, a czujnik szum 0,05 K. Regulatory o nich nie wiedzą.
+
+| Regulator | RMS uchybu | Największy uchyb po skoku strat | Po awarii | Najgorszy z 200 pakietów | Zmienność u na godzinę |
+|---|---:|---:|---:|---:|---:|
+| PI | 2,38 K | 3,85 K | 1,29 K | 5,62 K | 0,5 |
+| GS | 1,88 K | 3,19 K | 0,89 K | 4,87 K | 2,4 |
+| GS-FF | 0,83 K | 1,35 K | 0,94 K | 2,82 K | 1,9 |
+| LQI | 0,16 K | 0,62 K | 0,20 K | 1,12 K | 32 |
+| H∞ | 0,18 K | 0,55 K | 0,09 K | 1,06 K | 180 |
+| SMC | 0,03 K | 0,21 K | 0,20 K | 0,81 K | 168 |
+| MRAC | 0,15 K | 0,60 K | 0,13 K | 1,01 K | 38 |
+
+Losowe pakiety mają przewodności G_cs i G_cool zmienione do ±20%, pojemności cieplne do ±10%, rezystancję do ±15%, a wymianę z otoczeniem do ±50%.
+
+![Porównanie regulatorów](../figures/e24_regulatory.png)
+
+**Zapasy stabilności pętli z obserwatorem**, ρ od 4 do 13,5 K, pakiet nominalny i 100 losowych:
+
+| Regulator | Pulsacja odcięcia, ρ = 9 K | Zapas opóźnienia, ρ = 9 K | Najgorszy zapas opóźnienia | Najgorszy szczyt wrażliwości |
+|---|---:|---:|---:|---:|
+| PI | 1,09 mrad/s | 1674 s | 803 s | 1,04 |
+| GS | 2,38 mrad/s | 713 s | 588 s | 1,05 |
+| LQI | 15,1 mrad/s | 85 s | 51 s | 1,12 |
+| H∞ | 66,0 mrad/s | 28 s | 12 s | 1,00 |
+
+![Synteza regulatorów](../figures/e24_synteza.png)
+
+**Wnioski.**
+
+- Sprzężenie w przód zmniejsza RMS uchybu ponad dwukrotnie bez częstszych zmian sterowania. To najtańsza poprawa regulatora z wykładu.
+- LQI, H∞, SMC i MRAC utrzymują rdzeń w granicach 0,65 K. Ceną jest zmienność sterowania od 17 do 95 razy większa niż w GS-FF, głównie z powodu szumu czujnika.
+- Odporność na parametry nie oznacza odporności na opóźnienie. H∞ ma gwarancję dla niepewnego wzmocnienia, ale najgorszy zapas opóźnienia wynosi 12 s, czyli mniej niż stała czasowa napędu. Napęd inercyjny przesuwa fazę mniej niż czyste opóźnienie i w próbie układ pozostał stabilny. Czyste opóźnienie 15 s w obiegu cieczy mogłoby go zdestabilizować.
+- MRAC po awarii ma uchyb 0,13 K zamiast 0,20 K w LQI i podaje sprawność chłodzenia 60%, zgodną z prawdą. Przy utracie 70% sprawności uchyb po skoku strat wynosi 0,31 K, a w LQI 0,50 K.
+- Zbyt szybka adaptacja szkodzi. Dwunastokrotnie większe Γ wywołuje trwałe drgania estymaty.
+- SMC ma najmniejszy uchyb przed awarią, ale po niej zostaje stałe 0,2 K, bo nie ma całkowania.
+- Przy utracie 80% chłodzenia wszystkie regulatory się nasycają. LQI, H∞, SMC i MRAC mają wtedy ten sam uchyb, około 1,8 K. Decyduje moc chłodzenia, a nie prawo sterowania.
+
+**Szybkie ładowanie.** Dla strat z sesji LIFE przy 25°C T_c,max wynosi 35,9°C (PI), 35,2°C (GS), 32,1°C (GS-FF), 31,3°C (LQI), 31,2°C (H∞ i MRAC) i 30,0°C (SMC). Przy 35°C LQI, H∞, SMC i MRAC mają 35,2°C, a GS-FF 35,4°C, bo rdzeń startuje z 35°C. GS-FF w strategii LIFE traci więc do metod optymalnych najwyżej 1 K, a do SMC 2 K. Zysk w temperaturze nie zmienia oceny wymagania T_c < 40°C. W projekcie pozostaje GS-FF: ma duży zapas opóźnienia pętli GS i oszczędza napęd. Regulator SMC z diagnostyką RLS działa po awarii (E15).
+
+**Simulink.** Model `simulink/btms_regulatory.slx` zawiera przebieg próby, cztery podsystemy regulatorów, napęd, pakiet i obserwator ze standardowych bloków, bez MATLAB Function. Regulator wybiera Multiport Switch. Polecenie `bench_blocks_params('MRAC', 0.6)` ustawia regulator i sprawność po awarii. Model całkuje w czasie ciągłym (ode45), a decyzje o nasyceniu podejmuje co 1 s, jak sterownik cyfrowy. `run_bench_blocks` porównuje go ze skryptem bez szumu: największa różnica T_c wynosi 0,009 K, a estymaty sprawności 0,8 p.p.
+
+![Stanowisko w Simulinku](../figures/e24_simulink_bloki.png)
+
+![Podsystem MRAC](../figures/e24_simulink_mrac.png)
+
+![Podsystem LQI i H∞](../figures/e24_simulink_lqi.png)
+
+![Zgodność bloków i skryptu](../figures/e24_simulink_zgodnosc.png)
+
+### E25. Pętla SOH przez 10 lat w Simulinku ze standardowych bloków
+
+Model `simulink/btms_10_lat.slx` buduje skrypt `build_soh_blocks.m`. Zawiera najwolniejszą pętlę projektu: starzenie baterii, pomiar pojemności, estymator RLS i regulator PI poziomu ochrony. Jest to model dyskretny z krokiem jednego miesiąca, 120 kroków na 10 lat. Składa się z 232 standardowych bloków, bez MATLAB Function i S-Function.
+
+| Podsystem | Bloki | Równanie |
+|---|---|---|
+| Kalendarz | Digital Clock, Math Function mod, Bias | czas t [lata] i numer miesiąca |
+| Obciążenie miesiąca | n-D Lookup Table | dni i cykle zastępcze, litowanie, energia i T_c,max w funkcji miesiąca, λ i SOH |
+| Starzenie | Unit Delay, Sum, Math Function pow, Gain | Q = k_cal S_cal^0,75 + k_cyc S_cyc^0,5 + Q_pl, SOH = 1 − Q |
+| Pomiar pojemności | From Workspace, Sum, Gain | SOH_m = SOH (1 + b) + szum 0,5 p.p. |
+| Estymator RLS | Matrix Multiply, Dot Product, Unit Delay, Transpose | K = Rφ/(μ + φᵀRφ), θ ← θ + K (SOH_m − φᵀθ), R ← (R − KφᵀR)/μ |
+| Regulator PI poziomu ochrony | Gain, Unit Delay, Compare To Constant, Logical Operator, Saturation | λ = sat(λ₀ + K_p e + K_i Σe), sumowanie zatrzymane w nasyceniu |
+| Parametry ładowania | Gain, Bias | docelowy SOC, prąd DC i progi chłodzenia z λ |
+| Ocena wymagań | Unit Delay, MinMax, Logical Operator | SOH na końcu, lata z SOH ≥ 80%, T_c,max, energia, wskaźnik spełnienia |
+
+Tablice obciążenia liczy `soh_load_tables.m` tą samą funkcją `simulate_day`, której używa skrypt, i zapisuje w `data/soh_tables.mat`. Model sprawdza więc niezależnie starzenie, estymator i regulator, a nie przebieg pojedynczej doby. Sesję ładowania sprawdza E22. Siatka SOH dla strategii STD i LIFE ma krok 2 p.p., bo litowanie zimą zależy od SOH progowo. Rzadsza siatka dawała w Opolu błąd 0,47 p.p.
+
+| Klimat | Strategia | SOH po 10 latach: bloki i skrypt | Największa różnica SOH | T_c,max: bloki i skrypt | Energia: bloki i skrypt |
+|---|---|---:|---:|---:|---:|
+| Opole | STD-90 | 87,33 i 87,33% | 0,04 p.p. | 35,0 i 35,0°C | 1,6 i 1,6 kWh/rok |
+| Opole | LIFE-ADAPT i LIFE-PRO | 89,08 i 89,09% | 0,01 p.p. | 32,5 i 32,5°C | 19,1 i 19,0 kWh/rok |
+| Madryt | STD-90 | 83,42 i 83,44% | 0,02 p.p. | 35,3 i 35,4°C | 3,3 i 3,3 kWh/rok |
+| Madryt | LIFE-ADAPT i LIFE-PRO | 85,56 i 85,57% | 0,01 p.p. | 32,7 i 32,7°C | 16,1 i 15,9 kWh/rok |
+| Dubaj | STD-90 | 68,83 i 68,82% | 0,03 p.p. | 41,6 i 41,6°C | 30,8 i 30,9 kWh/rok |
+| Dubaj | LIFE-ADAPT | 80,50 i 80,50% | 0,04 p.p. | 41,5 i 41,5°C | 418 i 417 kWh/rok |
+| Dubaj | LIFE-PRO | 81,51 i 81,52% | 0,04 p.p. | 33,0 i 33,0°C | 460 i 458 kWh/rok |
+
+Poziom ochrony λ różni się od skryptu najwyżej o 0,03.
+
+**Odporność.** Symulacja 10 lat trwa w tym modelu ułamek sekundy, dlatego można szybko sprawdzić, co się dzieje, gdy bateria starzeje się inaczej niż model, a sterownik o tym nie wie. Wyniki dla Dubaju:
+
+| Starzenie względem modelu | STD-90 | LIFE | LIFE-ADAPT | LIFE-PRO |
+|---:|---:|---:|---:|---:|
+| 70% | 78,1% | 83,5% | 82,0% | 82,9% |
+| 80% | 75,0% | 81,1% | 82,5% | 82,3% |
+| 90% | 71,9% | 78,8% | 82,0% | 82,6% |
+| 100% | 68,8% | 76,4% | 80,5% | 81,5% |
+| 110% | 65,8% | 74,1% | 78,8% | 80,0% |
+| 120% | 62,7% | 71,8% | 76,9% | 78,3% |
+| 130% | 59,7% | 69,4% | 75,4% | 76,7% |
+
+- Rozrzut wyniku maleje z 18,4 p.p. (STD-90) i 14,1 p.p. (LIFE) do 7,1 p.p. (LIFE-ADAPT) i 6,3 p.p. (LIFE-PRO). To skutek sprzężenia od zmierzonego SOH.
+- Gdy bateria starzeje się wolniej, pętla łagodzi ochronę i wynik wraca w okolice celu 82%. Dlatego przy 70% strategia LIFE ma więcej SOH niż LIFE-PRO.
+- Przy starzeniu szybszym o 10% LIFE-PRO osiąga 79,96%, czyli granicę wymagania. Przy 20% wymaganie nie jest już spełnione, bo λ jest już na górnej granicy i regulator nie ma więcej do dyspozycji.
+- Czujnik prądu zawyżający o 2% obniża SOH LIFE-ADAPT do 79,6%, tak samo jak w E16. LIFE-PRO ma wtedy 80,3%, a przy 3% spada do 79,3%.
+
+Inną sytuację ustawia `soh_blocks_params(strategia, klimat, mnożnik_starzenia, błąd_czujnika)`, na przykład `soh_blocks_params('LIFE_PRO', 'dubaj', 1.2)`. Porównanie i wykresy liczy `run_soh_blocks`.
+
+![Model pętli SOH](../figures/e25_simulink_bloki.png)
+
+![Podsystem estymatora RLS](../figures/e25_simulink_rls.png)
+
+![Podsystem regulatora PI](../figures/e25_simulink_pi.png)
+
+![Podsystem starzenia](../figures/e25_simulink_starzenie.png)
+
+![Zgodność i odporność](../figures/e25_petla_soh.png)
+
 ### Testy poprawności (`run_tests`)
 
 | test | wynik | wartość |
@@ -719,6 +859,12 @@ Nastawy z frontu poprawiają SOH po 10 latach we wszystkich klimatach i zmniejsz
 | T26 gain scheduling, ta sama pulsacja odcięcia dla ρ 6, 10 i 17 K | OK | rozrzut 0 |
 | T27 tablice starzenia w btms_bloki, błąd interpolacji poniżej 0,5% (200 punktów) | OK | błąd względny 3,3·10⁻³ |
 | T28 front Pareto: punkty niezdominowane 1, 2 i 3 | OK | [1 1 1 0 0 0] |
+| T29 próba stanowiskowa zgodna z pack_step, awaria chłodzenia w połowie | OK | 2,3·10⁻¹⁰ K |
+| T30 LQI: rozwiązanie DARE i stabilna pętla | OK | reszta 9,8·10⁻¹³, największy biegun 0,9922 |
+| T31 H∞: norma pętli do γ = 1, wzmocnienie ±67% i G_cs ±20% | OK | norma 0,986 |
+| T32 MRAC: P > 0, pochodna V ujemna, estymata sprawności 100% i 60% | OK | 1,000 i 0,600 |
+| T33 modele z bloczków bez MATLAB Function i S-Function | OK | 878 bloków, funkcji 0 |
+| T34 tablice pętli SOH zgodne z modelem doby i parametrami P | OK | 0 |
 
 ---
 
@@ -744,9 +890,12 @@ Granice wyniku: czujnik prądu zawyżający o 2% obniża SOH LIFE-ADAPT w Dubaju
 | adaptacja nadrzędna PI z anti-windupem | pętla SOH ustawia poziom ochrony λ | λ = 0 w Opolu i Madrycie, λ powyżej 0,95 w Dubaju od 3. roku (E05) |
 | stabilność odporna | wspólna funkcja Lapunowa dla 952 wariantów | gwarantowany zanik 1,41·10⁻⁴ 1/s dla PI i 1,05·10⁻⁴ 1/s dla GS (E10) |
 | sterowanie ślizgowe | chłodzenie po awarii | najwyższa T_c,max 39,5°C w 200 awariach (E15) |
-| analiza niepewności | Monte Carlo i wrażliwość | E06, E14, E16, E17 |
+| sterowanie optymalne LQI | chłodzenie, równanie Riccatiego i całkowanie uchybu | największy uchyb po skoku strat 0,62 K zamiast 3,85 K z PI (E24) |
+| sterowanie odporne H∞ | chłodzenie, niepewność wzmocnienia ±67% i G_cs ±20% | γ_min = 0,876, uchyb po awarii 40% chłodzenia 0,09 K (E24) |
+| adaptacja według modelu odniesienia (MRAC) | chłodzenie, prawo adaptacji z funkcji Lapunowa | estymata sprawności po awarii 60%, uchyb 0,13 K zamiast 0,20 K z LQI (E24) |
+| analiza niepewności | Monte Carlo, wrażliwość, błędny model starzenia | E06, E14, E16, E17, E25 |
 | weryfikacja modelu | pakiet z modułów, symulacja każdego dnia, normy klimatyczne | błąd modelu skupionego do 0,2 p.p. (E18), metody wieloskalowej do 0,09 p.p. (E19), modelu klimatu do 0,46 p.p. (E20) |
-| dwie implementacje | Simulink ze standardowych bloków i skrypt MATLAB | sesja z dojazdem: czas ładowania do 0,03 min, T_c,max do 0,01 K, utrata pojemności do 0,1 ppm (E22) |
+| dwie implementacje | Simulink ze standardowych bloków i skrypt MATLAB | sesja z dojazdem: czas ładowania do 0,03 min, T_c,max do 0,01 K, utrata pojemności do 0,1 ppm (E22), siedem regulatorów chłodzenia: T_c do 0,01 K (E24), pętla SOH przez 10 lat: SOH do 0,04 p.p. (E25) |
 | optymalizacja wielokryterialna | front Pareto czasu ładowania i utraty pojemności, 144 nastawy | nastawy z frontu: +0,22 do +0,59 p.p. SOH po 10 latach (E23) |
 | porównanie z praktyką | czas szybkiego ładowania samochodów seryjnych | 24,5 min od 10 do 80% przy 25°C, samochody od 24 do 34 min (E21) |
 
@@ -758,6 +907,8 @@ Granice wyniku: czujnik prądu zawyżający o 2% obniża SOH LIFE-ADAPT w Dubaju
 - Przy ładowaniu energię układu termicznego pokrywa ładowarka i nie obciąża ona SOC. W jeździe i przy chłodzeniu postojowym LIFE-PRO pobiera ją bateria.
 - Klimat to sinusoida albo średnie miesięczne z norm 1991–2020: bez pogody, nasłonecznienia i parkowania w garażu. Zamiana sinusoidy na normy zmienia SOH o najwyżej 0,46 p.p. (E20). Każdy miesiąc reprezentują dwa typowe dni: roboczy i w trasie. Symulacja każdego dnia zmienia wynik o mniej niż 0,1 p.p. (E19).
 - Pętla SOH w E05 do E15 dostaje pomiar pojemności jako wartość prawdziwą z szumem 0,5 p.p. Pomiar z ładunku i OCV, wraz z błędem czujnika prądu, bada E16. Model pomiaru pomija histerezę OCV i niepełną relaksację napięcia po postoju.
+- E24 porównuje same regulatory chłodzenia przy znanych stratach cieplnych i stałym otoczeniu. Nie liczy zużycia napędu ani energii. Gwarancja H∞ dotyczy sprzężenia od stanu, a dowód MRAC układu bez nasycenia i szumu.
+- Obciążenie miesiąca w modelu E25 pochodzi z tablic policzonych skryptem doby. Zmiana parametrów pakietu wymaga ponownego policzenia tablic, co `soh_load_tables` robi samo.
 - Poziom starzenia kalendarzowego wynosi 0,62 wartości modelu Schmalstiega i in. (2014). Przy starzeniu jak w źródle cel 80% w Dubaju nie jest osiągalny żadną z badanych strategii (E17).
 
 ---
@@ -767,7 +918,7 @@ Granice wyniku: czujnik prądu zawyżający o 2% obniża SOH LIFE-ADAPT w Dubaju
 ```
 Projekt/
 ├── start_here.m              menu
-├── run_all.m                 testy, E01–E23, macierz wymagań, results/PODSUMOWANIE.md
+├── run_all.m                 testy, E01–E25, macierz wymagań, results/PODSUMOWANIE.md
 ├── URUCHOM.bat               otwiera MATLAB i przewodnik
 ├── przewodnik.m              cały projekt krok po kroku
 ├── panel.m                   BTMS Studio, interaktywna aplikacja (dodatek)
@@ -784,32 +935,40 @@ Projekt/
 │             soh_supervisor.m, soh_reference.m   RLS + PI budżetu zdrowia
 │             thermal_loop.m                  pętla chłodzenia zlinearyzowana, L(jω), skok zakłócenia
 │             capacity_estimator.m            pomiar pojemności z ładunku i OCV
+│             design_regulators.m             synteza LQI, H∞ i MRAC (E24)
+│             riccati_dare.m, riccati_care.m, regulator_loop.m
 ├── sim/      bms_step.m                      krok układu zamkniętego
 │             simulate_session.m, simulate_day.m, simulate_lifetime.m, simulate_fault.m
 │             climate_profile.m, climate_mean.m, ambient_temp.m, init_state.m
-├── experiments/ exp01 … exp08, exp10 … exp21, exp23, make_overview.m, make_requirements.m, make_diagrams.m, perturb_params.m
-├── lab/      lab1 do lab5, ćwiczenia laboratoryjne (opis: LABORATORIUM.md)
+│             bench_scenario.m, simulate_bench.m, bench_metrics.m   próba stanowiskowa (E24)
+├── experiments/ exp01 … exp08, exp10 … exp21, exp23, exp24, make_overview.m, make_requirements.m, make_diagrams.m, perturb_params.m
+├── lab/      lab1 do lab6, ćwiczenia laboratoryjne (opis: LABORATORIUM.md)
 ├── simulink/ build_btms_simulink.m, run_simulink_validation.m, btms_life_simulink.slx   E09, bloki MATLAB Function
 │             build_btms_blocks.m, btms_blocks_params.m, run_simulink_blocks.m, btms_bloki.slx   E22, standardowe bloki
+│             build_bench_blocks.m, bench_blocks_params.m, run_bench_blocks.m, btms_regulatory.slx   E24, standardowe bloki
+│             build_soh_blocks.m, soh_load_tables.m, soh_blocks_params.m, run_soh_blocks.m, btms_10_lat.slx   E25, standardowe bloki
+│             private/                        wspólne narzędzia do budowy schematów
 ├── tests/    run_tests.m
 ├── utils/    lin_interp.m, pareto_front.m, plot_style.m, save_fig.m, save_csv.m, num_pl.m, tern.m
-├── data/     B0005.mat (NASA)
+├── data/     B0005.mat (NASA), soh_tables.mat (tablice obciążenia do E25)
 ├── results/  *.csv, e05_lifetime.mat, PODSUMOWANIE.md
 └── figures/  *.png
 ```
 
 ### Aplikacja BTMS Studio (`panel`)
 
-Polecenie `panel` otwiera aplikację z siedmioma zakładkami. Każda zakładka liczy wyniki tymi samymi funkcjami co eksperymenty.
+Polecenie `panel` otwiera aplikację z dziewięcioma zakładkami. Każda zakładka liczy wyniki tymi samymi funkcjami co eksperymenty.
 
 | Zakładka | Zawartość |
 |---|---|
-| Projekt | wymagania i ich spełnienie, tabela SOH z E05, schemat układu, uruchomienie testów, odnośniki do dokumentacji i wyników |
+| Projekt | wymagania i ich spełnienie, tabela SOH z E05, schemat układu, uruchomienie testów |
 | Szybkie ładowanie | sesja DC dla wybranych strategii, temperatury, SOC i wariantu pakietu. Wskaźniki, przebiegi i cyfrowy bliźniak pakietu: rdzeń, powierzchnia, ciecz, SOC, prąd i potencjał anody. Suwak i przycisk „Odtwórz” przewijają sesję w czasie |
 | Doba | 24 godziny użytkowania w wybranym klimacie, miesiącu i rodzaju dnia, klimat z sinusoidy albo z norm |
 | 10 lat | eksploatacja z pętlą SOH: SOH, poziom ochrony λ, docelowy SOC, energia układu termicznego. Przebieg dzienny, liczba szybkich ładowań, horyzont i model klimatu do wyboru |
 | Regulator GS | suwak punktu pracy ρ, moduł L(jω), odpowiedź na skok strat 1 kW, nastawy, pulsacja odcięcia i zapas fazy dla PI i GS |
+| Metody sterowania | próba stanowiskowa z E24: wybór regulatorów, skala awarii, rzeczywisty pakiet, stała czasowa napędu, szum czujnika i szybkość adaptacji MRAC. Przebiegi, estymata sprawności chłodzenia i tabela wskaźników |
 | Anoda | mapa bezpiecznego prądu w funkcji temperatury i SOC, potencjał anody w funkcji prądu, suwaki temperatury i SOC, wybór SOH |
+| Simulink | wybór jednego z trzech modeli z bloczków, strategii albo regulatora i warunków. Przycisk „Uruchom symulację” liczy model i nakłada wynik skryptu, tabela porównuje oba. Podgląd schematów i otwarcie modelu w Simulinku |
 | Wyniki | wszystkie wykresy z folderu `figures` z opisami |
 
 ---
@@ -835,3 +994,8 @@ Polecenie `panel` otwiera aplikację z siedmioma zakładkami. Każda zakładka l
 17. AEMET, *Valores climatológicos normales 1991–2020*, stacja Madrid Retiro. Wartości z tabeli *Climate data for Madrid*, en.wikipedia.org/wiki/Madrid, dostęp 24.12.2026.
 18. NOAA, *Climate normals 1991–2020*, Dubai International Airport. Wartości z tabeli *Climate data for Dubai*, en.wikipedia.org/wiki/Climate_of_Dubai, dostęp 24.12.2026.
 19. EV Database, karty pojazdów MG4 Electric 64 kWh, CUPRA Born 150 kW 58 kWh, Tesla Model 3 RWD (2025): pojemność użytkowa, moc i czas ładowania od 10 do 80%, ev-database.org, dostęp 24.12.2026.
+20. Członkowski, Herman, *Dyskretne sterowanie LQR*, prezentacja z przedmiotu Sterowanie adaptacyjne i odporne, Politechnika Opolska, 12.11.2026.
+21. Anderson B. D. O., Moore J. B., *Optimal Control: Linear Quadratic Methods*, Prentice Hall, 1990.
+22. Doyle J. C., Glover K., Khargonekar P. P., Francis B. A., *State-space solutions to standard H2 and H∞ control problems*, IEEE Trans. Autom. Control 34(8) (1989) 831–847.
+23. Ioannou P. A., Sun J., *Robust Adaptive Control*, Prentice Hall, 1996.
+24. Slotine J.-J. E., Li W., *Applied Nonlinear Control*, Prentice Hall, 1991.

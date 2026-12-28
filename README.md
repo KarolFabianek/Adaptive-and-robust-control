@@ -100,6 +100,27 @@ Wszystkie wymagania we wszystkich trzech klimatach spełnia tylko LIFE-PRO. Szcz
 
 ![Front Pareto](Projekt/figures/e23_charging_pareto.png)
 
+**Regulator optymalny, odporny i adaptacyjny w tej samej próbie.** Siedem regulatorów chłodzenia dostaje te same skoki strat, zmianę temperatury zadanej i awarię 40% chłodzenia. Po skoku strat z 1 do 3 kW uchyb sięga 3,9 K z PI, 1,3 K z GS i sprzężeniem w przód, 0,6 K z LQI, H∞ i MRAC oraz 0,2 K z regulatorem ślizgowym. MRAC sam wyznacza sprawność chłodzenia po awarii: 60%, zgodnie z prawdą. Ceną dokładności jest częsta zmiana sterowania, a w H∞ także zapas opóźnienia tylko 12 s w najgorszym przypadku. Równania Riccatiego rozwiązują własne funkcje, bez toolboxów.
+
+![Porównanie regulatorów](Projekt/figures/e24_regulatory.png)
+
+Te same regulatory działają w modelu Simulink ze standardowych bloków. Temperatura rdzenia różni się od skryptu najwyżej o 0,009 K.
+
+![Stanowisko regulatorów w Simulinku](Projekt/figures/e24_simulink_bloki.png)
+
+**Pętla SOH przez 10 lat w Simulinku.** Trzeci model z bloczków zawiera starzenie, pomiar pojemności, estymator RLS i regulator PI poziomu ochrony. SOH różni się od skryptu najwyżej o 0,04 p.p. przez całe 10 lat. Model pokazuje, po co jest sprzężenie od SOH: gdy bateria w Dubaju starzeje się w tempie od 0,7 do 1,3 zakładanego, wynik po 10 latach zmienia się o 18 p.p. w typowym BMS i o 6 p.p. w LIFE-PRO. Granicą jest starzenie szybsze o 10%, przy którym LIFE-PRO osiąga 80,0%.
+
+![Model pętli SOH](Projekt/figures/e25_simulink_bloki.png)
+
+![Zgodność i odporność pętli SOH](Projekt/figures/e25_petla_soh.png)
+
+| Model Simulink | Zawartość | Bloki | MATLAB Function |
+|---|---|---:|---:|
+| `btms_bloki` | sesja szybkiego ładowania: pakiet, limit prądu, GS-PI, obserwator, starzenie | 372 | 0 |
+| `btms_regulatory` | siedem regulatorów chłodzenia w próbie z awarią | 274 | 0 |
+| `btms_10_lat` | pętla SOH: starzenie, pomiar, RLS, PI | 232 | 0 |
+| `btms_life_simulink` | pierwsza wersja, te same funkcje co w skryptach | 76 | 6 |
+
 **Dłuższa trwałość obniża koszt.** W Dubaju bateria osiąga 80% pojemności po 4,1 roku z typowym BMS i po 11,6 roku z LIFE-PRO. Koszt jej zużycia spada z 42 do 17 zł na 100 km przy założonej cenie 600 zł/kWh.
 
 ![Trwałość i koszt](Projekt/figures/e13_service_life.png)
@@ -117,10 +138,12 @@ start_here     % menu pojedynczych eksperymentów
 panel          % BTMS Studio, interaktywna aplikacja (dodatek)
 run_all        % testy i wszystkie eksperymenty, około 100 min
 open_system('simulink/btms_bloki.slx')          % model Simulink ze standardowych bloków
+open_system('simulink/btms_regulatory.slx')     % porównanie regulatorów, standardowe bloki
+open_system('simulink/btms_10_lat.slx')         % pętla SOH przez 10 lat, standardowe bloki
 open_system('simulink/btms_life_simulink.slx')  % model Simulink z blokami MATLAB Function
 ```
 
-**BTMS Studio** (`panel`) to dodatkowa aplikacja z siedmioma zakładkami: przegląd wymagań i testy, szybkie ładowanie z cyfrowym bliźniakiem pakietu i odtwarzaniem sesji, doba użytkowania, 10 lat z pętlą SOH, projekt regulatora GS z suwakiem punktu pracy, mapa bezpiecznego prądu anody i galeria wszystkich wykresów.
+**BTMS Studio** (`panel`) to dodatkowa aplikacja z dziewięcioma zakładkami: przegląd wymagań i testy, szybkie ładowanie z cyfrowym bliźniakiem pakietu i odtwarzaniem sesji, doba użytkowania, 10 lat z pętlą SOH, projekt regulatora GS z suwakiem punktu pracy, porównanie metod sterowania, mapa bezpiecznego prądu anody, uruchamianie modeli Simulink z porównaniem ze skryptem i galeria wszystkich wykresów.
 
 ![BTMS Studio](Projekt/figures/panel.png)
 
@@ -139,7 +162,8 @@ open_system('simulink/btms_life_simulink.slx')  % model Simulink z blokami MATLA
 | E09 | model Simulink i porównanie ze skryptem | E20 | model klimatu na tle norm 1991–2020 |
 | E10 | stabilność odporna, wspólna funkcja Lapunowa | E21 | szybkie ładowanie na tle samochodów seryjnych |
 | E11 | ochrona baterii na postoju | E22 | model Simulink ze standardowych bloków |
-| | | E23 | front Pareto parametrów szybkiego ładowania |
+| E24 | regulatory LQI, H∞, SMC i MRAC na tle PI i GS | E23 | front Pareto parametrów szybkiego ładowania |
+| E25 | pętla SOH przez 10 lat w Simulinku ze standardowych bloków | | |
 
 Wszystkie liczby: [PODSUMOWANIE.md](Projekt/results/PODSUMOWANIE.md). Równania i metodyka: [DOKUMENTACJA.md](Projekt/docs/DOKUMENTACJA.md). Ćwiczenia: [LABORATORIUM.md](LABORATORIUM.md). Wykład: [PDF](Prezentacja/BTMS_WYKLAD_FABIANEK_FORTUNA.pdf), [PPTX](Prezentacja/BTMS_WYKLAD_FABIANEK_FORTUNA.pptx).
 

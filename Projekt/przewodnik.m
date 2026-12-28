@@ -1,7 +1,7 @@
 function przewodnik(start, tryb)
 %PRZEWODNIK  Cały projekt krok po kroku: wyjaśnienie, obliczenia na żywo, wykres i wniosek.
 %
-%   przewodnik              12 rozdziałów, Enter przechodzi dalej, q kończy
+%   przewodnik              14 rozdziałów, Enter przechodzi dalej, q kończy
 %   przewodnik(7)           start od rozdziału 7
 %   przewodnik(1, 'auto')   bez zatrzymywania
 if nargin < 1, start = 1; end
@@ -9,20 +9,22 @@ if nargin < 2, tryb = ''; end
 root = bms_setup();
 P = bms_params();
 S = plot_style();
-rozdz = {@rozdzial_obiekt, @rozdzial_anoda, @rozdzial_starzenie, @rozdzial_gain_scheduling, @rozdzial_ladowanie, @rozdzial_rls, @rozdzial_stabilnosc, @rozdzial_awaria, @rozdzial_10_lat, @rozdzial_odpornosc, @rozdzial_moduly, @rozdzial_wymagania};
+rozdz = {@rozdzial_obiekt, @rozdzial_anoda, @rozdzial_starzenie, @rozdzial_gain_scheduling, @rozdzial_ladowanie, @rozdzial_rls, @rozdzial_stabilnosc, @rozdzial_awaria, @rozdzial_10_lat, @rozdzial_odpornosc, @rozdzial_moduly, ...
+    @rozdzial_metody, @rozdzial_simulink, @rozdzial_wymagania};
 for k = start:numel(rozdz)
     fprintf('\n%s\n', repmat('=', 1, 88));
+    fprintf('  %d/%d  ', k, numel(rozdz));
     rozdz{k}(P, S, k, root);
     drawnow;
     if strcmp(tryb, 'auto') || k == numel(rozdz), continue, end
     if strcmpi(strtrim(input('\n  Enter: dalej, q: koniec  ', 's')), 'q'), return, end
 end
-fprintf('\n  Dalej: open_system(''simulink/btms_bloki.slx'') (Simulink z bloków), panel (aplikacja BTMS Studio), start_here, run_all.\n\n');
+fprintf('\n  Dalej: panel (aplikacja BTMS Studio), open_system(''simulink/btms_bloki.slx''), start_here, run_all.\n\n');
 end
 
 %% 1
 function rozdzial_obiekt(P, S, k, root)
-wypisz_opis(k, 'Obiekt: co nagrzewa baterię', { ...
+wypisz_opis('Obiekt: co nagrzewa baterię', { ...
     'Pakiet 96s50p ma 4800 ogniw, 60,5 kWh i rezystancję 53,8 mOhm. Straty rosną z kwadratem prądu.'
     'Czujnik mierzy powierzchnię Ts. Rdzeń Tc jest cieplejszy, więc sterownik go estymuje.'
     'Cc dTc/dt = I^2 R - Gcs (Tc - Ts)'
@@ -45,7 +47,7 @@ end
 
 %% 2
 function rozdzial_anoda(P, S, k, ~)
-wypisz_opis(k, 'Anoda: dlaczego zimą nie wolno ładować szybko', { ...
+wypisz_opis('Anoda: dlaczego zimą nie wolno ładować szybko', { ...
     'Potencjał anody phi = U_an(SOC) - I R_an(T). Poniżej 0 V na graficie osadza się metaliczny lit.'
     'R_an rośnie w niskiej temperaturze (prawo Arrheniusa), więc bezpieczny prąd maleje.'
     'Typowy BMS korzysta ze stałej tablicy. Tutaj limit wynika z modelu i uwzględnia też starzenie.'});
@@ -67,7 +69,7 @@ end
 
 %% 3
 function rozdzial_starzenie(P, S, k, ~)
-wypisz_opis(k, 'Starzenie: co zużywa baterię', { ...
+wypisz_opis('Starzenie: co zużywa baterię', { ...
     'Utrata pojemności ma trzy składniki: kalendarzowy, cykliczny i litowanie.'
     'Kalendarzowy rośnie z temperaturą i SOC także na postoju: Q = k t^0,75, Ea = 58 kJ/mol.'
     'Auto stoi ponad 90% czasu, dlatego o trwałości decyduje głównie postój.'});
@@ -87,7 +89,7 @@ end
 
 %% 4
 function rozdzial_gain_scheduling(P, S, k, root)
-wypisz_opis(k, 'Gain scheduling: regulator zmienia nastawy z punktem pracy', { ...
+wypisz_opis('Gain scheduling: regulator zmienia nastawy z punktem pracy', { ...
     'Odbiór ciepła to Gcool u (Ts - Tchill). Gdy powierzchnia stygnie, wzmocnienie obiektu maleje.'
     'Stały regulator PI zwalnia. Harmonogram mnoży nastawy przez k = 17 K/(Ts - Tchill), od 1 do 3.'
     'To adaptacja w torze otwartym: zmiana jest znana z fizyki, więc nie trzeba jej estymować.'});
@@ -109,7 +111,7 @@ end
 
 %% 5
 function rozdzial_ladowanie(P, S, k, ~)
-wypisz_opis(k, 'Szybkie ładowanie zimą: typowy BMS i strategia LIFE', { ...
+wypisz_opis('Szybkie ładowanie zimą: typowy BMS i strategia LIFE', { ...
     'Otoczenie 0°C, 15 minut jazdy do ładowarki, ładowanie od 20 do 80%.'
     'STD-90 ładuje zimną baterię według tablicy. LIFE podgrzewa ją w drodze do 22°C.'
     'Prąd jest najmniejszym z sześciu limitów: ładowarka, profil, temperatura, tablica, anoda, napięcie.'});
@@ -130,7 +132,7 @@ end
 
 %% 6
 function rozdzial_rls(P, S, k, ~)
-wypisz_opis(k, 'Identyfikacja RLS: sterownik uczy się parametrów ogniwa', { ...
+wypisz_opis('Identyfikacja RLS: sterownik uczy się parametrów ogniwa', { ...
     'Model y(k) = a y(k-1) + b0 I(k) + b1 I(k-1), rezystancja R0 = b0.'
     'W 10. minucie rezystancja rośnie skokowo o 30%. Estymator nie zna tej chwili.'
     'Współczynnik zapominania 0,995 oznacza pamięć około 200 s. Bez zapominania zmiana znika w średniej.'});
@@ -159,7 +161,7 @@ end
 
 %% 7
 function rozdzial_stabilnosc(~, ~, k, root)
-wypisz_opis(k, 'Stabilność odporna: jeden dowód dla wszystkich wariantów', { ...
+wypisz_opis('Stabilność odporna: jeden dowód dla wszystkich wariantów', { ...
     'Stabilność w każdym punkcie pracy osobno nie wystarcza, gdy punkt pracy szybko się zmienia.'
     'Szukamy jednej macierzy P > 0, dla której A''P + PA + 2 alfa P < 0 w każdym wariancie.'
     'Warianty: rho od 4 do 20 K, przewodności +/-20%, pojemności cieplne +/-10%. Model liniowy, siatka punktów.'
@@ -173,7 +175,7 @@ end
 
 %% 8
 function rozdzial_awaria(P, S, k, ~)
-wypisz_opis(k, 'Awaria chłodzenia: sterowanie odporne i adaptacyjne', { ...
+wypisz_opis('Awaria chłodzenia: sterowanie odporne i adaptacyjne', { ...
     'W 5. minucie ładowania sprawność chłodzenia spada do 20%. Sterownik o tym nie wie.'
     'SMC (odporny) reaguje szybko i silnie na każde odchylenie, ale nie szuka przyczyny.'
     'ADAPT estymuje sprawność z bilansu ciepła metodą RLS, zgłasza alarm i od razu dobiera prąd.'});
@@ -195,7 +197,7 @@ end
 
 %% 9
 function rozdzial_10_lat(P, S, k, ~)
-wypisz_opis(k, 'Dziesięć lat w Dubaju: pętla stanu zdrowia', { ...
+wypisz_opis('Dziesięć lat w Dubaju: pętla stanu zdrowia', { ...
     'Raz w miesiącu sterownik mierzy pojemność i porównuje ją z planem, który kończy się na 82%.'
     'Regulator PI ustala poziom ochrony lambda od 0 do 1. Lambda zmienia SOC, prąd i progi chłodzenia.'
     'Obliczenia 3 x 120 miesięcy trwają kilkanaście sekund.'});
@@ -217,7 +219,7 @@ end
 
 %% 10
 function rozdzial_odpornosc(~, ~, k, root)
-wypisz_opis(k, 'Odporność: co jeśli model starzenia się myli', { ...
+wypisz_opis('Odporność: co jeśli model starzenia się myli', { ...
     'Losujemy 50 pakietów: starzenie, rezystancje, chłodzenie, klimat i kształt degradacji.'
     'Sterownik zna tylko wartości nominalne.'
     'Wynik zapisany. Obliczenia od nowa: exp06_monte_carlo(50), około 30 min.'});
@@ -229,7 +231,7 @@ end
 
 %% 11
 function rozdzial_moduly(P, S, k, ~)
-wypisz_opis(k, 'Pakiet z czterech modułów: gradient temperatury w obiegu cieczy', { ...
+wypisz_opis('Pakiet z czterech modułów: gradient temperatury w obiegu cieczy', { ...
     'Ciecz płynie kolejno przez 4 moduły i nagrzewa się, więc moduł przy wylocie jest najcieplejszy.'
     'Starzenie liczymy dla każdego modułu osobno, a pojemność pakietu wyznacza najsłabszy moduł.'
     'Zmiana kierunku przepływu co 120 s zamienia rolami moduły przy wlocie i wylocie.'});
@@ -252,8 +254,51 @@ wypisz_wniosek(sprintf('Różnica temperatur modułów wynosi %.1f K, a z rewers
 end
 
 %% 12
+function rozdzial_metody(P, S, k, ~)
+wypisz_opis('Regulatory optymalny, odporny i adaptacyjny w tej samej próbie', { ...
+    'LQI minimalizuje sumę ważonych kwadratów uchybu i sterowania. Wzmocnienie daje równanie Riccatiego.'
+    'H-nieskończoność gwarantuje stabilność dla wzmocnienia chłodzenia zmienionego o 67%.'
+    'MRAC porównuje pakiet z modelem odniesienia i szacuje sprawność chłodzenia.'
+    'Próba: straty 1, 3 i 1,5 kW, zmiana Tref z 30 na 27°C, w 120. minucie awaria 40% chłodzenia.'});
+D = design_regulators(P); sc = bench_scenario(); m = sc.t/60; Z = cell(1, 7);
+nowe_okno(k, 'Regulatory');
+a1 = nexttile; hold on; a2 = nexttile; hold on
+for c = 1:7
+    L = simulate_bench(P, D, S.reg.keys{c}, sc, [1 1 1 1 1 15 0.05]);
+    Z{c} = bench_metrics(L, sc);
+    plot(a1, m, L.Tc, 'Color', S.reg.col{c}, 'DisplayName', S.reg.short{c});
+    fprintf('  %-6s uchyb po skoku strat %s K, po awarii %s K, zmienność sterowania %s na godzinę\n', S.reg.short{c}, ...
+        num_pl(Z{c}.peak_load, 2), num_pl(Z{c}.peak_fault, 2), num_pl(Z{c}.activity, 1));
+end
+plot(a2, m, 100*L.eta, 'Color', S.red, 'DisplayName', 'estymata MRAC');
+stairs(a2, m, 100*sc.theta, 'k--', 'DisplayName', 'wartość rzeczywista');
+xlabel(a1, 'Czas [min]'); ylabel(a1, 'T_c [°C]'); title(a1, 'Temperatura rdzenia'); legend(a1, 'Location', 'eastoutside'); xlim(a1, [0 180]);
+xlabel(a2, 'Czas [min]'); ylabel(a2, 'Sprawność chłodzenia [%]'); title(a2, 'Adaptacja MRAC'); legend(a2, 'Location', 'southwest');
+xlim(a2, [0 180]); ylim(a2, [40 120]);
+wypisz_wniosek(sprintf(['Uchyb po skoku strat maleje z %.1f K (PI) do %.1f K (LQI). Po awarii MRAC ma %.2f K, LQI %.2f K. ' ...
+    'Ceną jest częsta zmiana sterowania. Pełne porównanie: exp24_regulator_methods, model Simulink: run_bench_blocks.'], ...
+    Z{1}.peak_load, Z{4}.peak_load, Z{7}.peak_fault, Z{4}.peak_fault));
+end
+
+%% 13
+function rozdzial_simulink(~, ~, k, root)
+wypisz_opis('Trzy pętle sterowania w Simulinku ze standardowych bloków', { ...
+    'btms_bloki: sesja szybkiego ładowania z podgrzewaniem, limitem prądu, GS-PI, obserwatorem i starzeniem.'
+    'btms_regulatory: PI, GS, LQI, H-nieskończoność, SMC i MRAC w próbie z awarią chłodzenia.'
+    'btms_10_lat: starzenie, pomiar pojemności, estymator RLS i regulator PI poziomu ochrony.'
+    'Żaden z tych modeli nie zawiera bloków MATLAB Function. Dwuklik na podsystemie pokazuje bloki w środku.'});
+A = readtable(fullfile(root, 'results', 'e22_simulink_blocks.csv'));
+B = readtable(fullfile(root, 'results', 'e24_simulink_blocks.csv'));
+C = readtable(fullfile(root, 'results', 'e25_simulink_10_lat.csv'));
+for f = {'e22_simulink_bloki', 'e24_simulink_bloki', 'e25_simulink_bloki'}, pokaz_obraz(k, root, f{1}); end
+wypisz_wniosek(sprintf(['Największe różnice względem skryptu: czas ładowania %.2f min, temperatura rdzenia %.3f K, SOH przez 10 lat %.2f p.p. ' ...
+    'Uruchomienie: panel, zakładka Simulink, albo open_system(''simulink/btms_10_lat.slx'').'], ...
+    max(abs(A.t_charge_blocks_min - A.t_charge_matlab_min)), max(B.max_dTc_K), max(C.max_dSOH_pp)));
+end
+
+%% 14
 function rozdzial_wymagania(~, ~, k, root)
-wypisz_opis(k, 'Czy wymagania są spełnione i czy nastawy są najlepsze', { ...
+wypisz_opis('Czy wymagania są spełnione i czy nastawy są najlepsze', { ...
     'Macierz zbiera cztery kryteria po 10 latach: SOH, lata do 80%, litowanie i temperaturę rdzenia.'
     'Front Pareto (E23) porównuje 144 nastawy szybkiego ładowania: czas i utratę pojemności w sesji.'
     'Wyniki zapisane. Obliczenia od nowa: make_requirements i exp23_charging_pareto, około 3 min.'});
@@ -267,8 +312,8 @@ wypisz_wniosek(sprintf(['Wszystkie kryteria w trzech klimatach spełnia tylko LI
 end
 
 %% Funkcje pomocnicze
-function wypisz_opis(k, tytul, linie)
-fprintf('  %d/11  %s\n\n', k, tytul);
+function wypisz_opis(tytul, linie)
+fprintf('%s\n\n', tytul);
 fprintf('  %s\n', linie{:});
 fprintf('\n');
 end
