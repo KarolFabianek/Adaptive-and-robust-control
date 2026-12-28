@@ -7,7 +7,9 @@ function app = panel()
 %     Doba               24 h użytkowania w wybranym klimacie i miesiącu
 %     10 lat             eksploatacja, pętla SOH, klimat z sinusoidy albo z norm
 %     Regulator GS       pętla chłodzenia: moduł L(jw) i odpowiedź na zakłócenie
+%     Metody sterowania  PI, GS, LQI, H∞, SMC i MRAC w próbie stanowiskowej
 %     Anoda              mapa bezpiecznego prądu ładowania
+%     Simulink           uruchamianie trzech modeli z bloczków i porównanie ze skryptem
 %     Wyniki             wykresy wszystkich eksperymentów
 bms_setup();
 P = bms_params();
@@ -29,7 +31,9 @@ app.session = tab_session();
 app.day = tab_day();
 app.life = tab_life();
 app.gs = tab_gs();
+app.reg = tab_regulators();
 app.anode = tab_anode();
+app.simulink = tab_simulink();
 app.gallery = tab_gallery();
 app.fig.CloseRequestFcn = @close_app;
 
@@ -52,7 +56,7 @@ app.fig.CloseRequestFcn = @close_app;
 %% Zakładka: Projekt
     function t = tab_overview()
         tb = uitab(tabs, 'Title', 'Projekt');
-        gl = uigridlayout(tb, [3 2], 'ColumnWidth', {'1.05x', '1x'}, 'RowHeight', {'fit', '1x', 44}, ...
+        gl = uigridlayout(tb, [2 2], 'ColumnWidth', {'1.05x', '1x'}, 'RowHeight', {'fit', '1x'}, ...
             'Padding', 14, 'RowSpacing', 12, 'ColumnSpacing', 16);
         rq = uipanel(gl, 'Title', 'Wymagania projektu i ich spełnienie (LIFE-PRO)', 'FontWeight', 'bold', 'BackgroundColor', 'w');
         rg = uigridlayout(rq, [4 2], 'ColumnWidth', {34, '1x'}, 'RowHeight', repmat({'fit'}, 1, 4), 'BackgroundColor', 'w');
@@ -64,7 +68,7 @@ app.fig.CloseRequestFcn = @close_app;
         sp = uipanel(gl, 'Title', 'SOH po 10 latach [%] (E05)', 'FontWeight', 'bold', 'BackgroundColor', 'w');
         sg = uigridlayout(sp, [2 1], 'RowHeight', {'1x', 'fit'}, 'BackgroundColor', 'w');
         t.soh = uitable(sg, 'FontSize', 13, 'RowName', {});
-        uilabel(sg, 'Text', 'Czerwone pola nie spełniają wymagania 80%. Wyniki z results/e05_lifetime_summary.csv.', ...
+        uilabel(sg, 'Text', 'Czerwone pola nie spełniają wymagania 80%.', ...
             'FontColor', S.grey, 'WordWrap', 'on');
         fill_soh_table(t.soh);
         im = uiimage(gl, 'ScaleMethod', 'fit');
@@ -73,19 +77,14 @@ app.fig.CloseRequestFcn = @close_app;
         im.Layout.Row = 2; im.Layout.Column = 1;
         tp = uipanel(gl, 'Title', 'Weryfikacja', 'FontWeight', 'bold', 'BackgroundColor', 'w');
         tp.Layout.Row = 2; tp.Layout.Column = 2;
-        tg = uigridlayout(tp, [2 1], 'RowHeight', {'fit', '1x'}, 'BackgroundColor', 'w');
-        uilabel(tg, 'Text', ['Przycisk „Uruchom testy” wykonuje 28 testów poprawności: bilans energii i ładunku, ' ...
-            'zbieżność, fazę CV, obserwator, kalibrację starzenia, moduły i metodę wieloskalową.'], 'WordWrap', 'on');
+        tg = uigridlayout(tp, [3 1], 'RowHeight', {'fit', '1x', 40}, 'BackgroundColor', 'w');
+        uilabel(tg, 'Text', ['Przycisk „Uruchom testy” wykonuje 34 testy poprawności: bilans energii i ładunku, ' ...
+            'zbieżność, fazę CV, obserwator, kalibrację starzenia, metodę wieloskalową, regulatory LQI, H∞ i MRAC oraz modele Simulink.'], 'WordWrap', 'on');
         t.log = uitextarea(tg, 'Editable', 'off', 'FontName', 'Consolas', 'FontSize', 11, ...
             'Value', {'Wynik testów pojawi się tutaj.'});
-        bg = uigridlayout(gl, [1 4], 'Padding', 0, 'ColumnSpacing', 10);
-        bg.Layout.Row = 3; bg.Layout.Column = [1 2];
-        action_button(bg, 'Uruchom testy', @run_tests_cb, S.navy);
-        action_button(bg, 'Dokumentacja', @(~, ~) open_file(fullfile(root, 'docs', 'DOKUMENTACJA.md')), S.blue);
-        action_button(bg, 'Folder wyników', @(~, ~) open_file(fullfile(root, 'results')), S.blue);
-        action_button(bg, 'Projekt na GitHubie', @(~, ~) web('https://github.com/KarolFabianek/Adaptive-and-robust-control', '-browser'), S.green);
+        action_button(tg, 'Uruchom testy', @run_tests_cb, S.navy);
         function run_tests_cb(~, ~)
-            d = uiprogressdlg(app.fig, 'Title', 'Testy', 'Message', '28 testów, około 40 s', 'Indeterminate', 'on');
+            d = uiprogressdlg(app.fig, 'Title', 'Testy', 'Message', '34 testy, około 40 s', 'Indeterminate', 'on');
             [txt, ok] = evalc('run_tests()');
             close(d);
             lines = strtrim(splitlines(txt));
@@ -365,6 +364,48 @@ app.fig.CloseRequestFcn = @close_app;
         end
     end
 
+%% Zakładka: Metody sterowania
+    function t = tab_regulators()
+        [side, main] = tab_frame('Metody sterowania');
+        main.RowHeight = {'1x', '1x', 205}; main.ColumnWidth = {'1x', '1x'};
+        G = S.reg;
+        uilabel(side, 'Text', 'Regulatory (Ctrl, aby wybrać kilka)', 'FontWeight', 'bold');
+        t.list = uilistbox(side, 'Items', {'PI (wykład)', 'GS (wykład)', 'GS-FF (projekt)', 'LQI (optymalny)', ...
+            'H∞ (odporny)', 'SMC (ślizgowy)', 'MRAC (adaptacyjny)'}, 'ItemsData', G.keys, 'Multiselect', 'on', ...
+            'Value', {'GS_FF', 'LQI', 'HINF', 'MRAC'});
+        t.eff = numeric_field(side, 'Sprawność chłodzenia po awarii [%]', 60, [10 100]);
+        t.pack = dropdown_field(side, 'Rzeczywisty pakiet', {'nominalny', 'gorsze chłodzenie (−20%)', 'lepsze chłodzenie (+20%)'}, {1, 0.8, 1.2}, 1);
+        t.lag = numeric_field(side, 'Stała czasowa napędu [s]', 15, [0 60]);
+        t.noise = numeric_field(side, 'Szum czujnika Ts [mK]', 50, [0 300]);
+        t.gam = numeric_field(side, 'Szybkość adaptacji MRAC [x]', 1, [0 20]);
+        t.ax = four_axes(main, {'Temperatura rdzenia Tc [°C]', 'Uchyb Tc - Tref po awarii [K]', 'Sterowanie chłodzeniem u', 'Estymata sprawności chłodzenia, MRAC [%]'}, 'Czas [min]');
+        t.tab = uitable(main, 'ColumnName', {'Regulator', 'RMS uchybu [K]', 'Uchyb po skoku strat [K]', 'Uchyb po awarii [K]', 'Zmienność u [1/h]', 'Nasycenie [%]'}, 'RowName', {});
+        t.tab.Layout.Row = 3; t.tab.Layout.Column = [1 2];
+        center_table(t.tab);
+        t.button = compute_button(side, @simulate_tab);
+        simulate_tab();
+        function simulate_tab(~, ~)
+            if nothing_selected(t.list), return, end
+            arrayfun(@(a) cla(a), t.ax); Z = {};
+            D = design_regulators(P, struct('gam', 0.025*t.gam.Value));
+            sc = bench_scenario(t.eff.Value/100); m = sc.t/60; g = t.pack.Value;
+            for s = t.list.Value
+                c = find(strcmp(G.keys, s{1}));
+                L = simulate_bench(P, D, s{1}, sc, [g g 1 1 1 t.lag.Value t.noise.Value/1000]);
+                q = bench_metrics(L, sc); o = {'Color', G.col{c}, 'LineWidth', 1.6, 'DisplayName', G.short{c}};
+                plot(t.ax(1), m, L.Tc, o{:}); plot(t.ax(2), m, L.Tc - sc.Tref, o{:}); plot(t.ax(3), m, L.u, o{:});
+                if strcmp(s{1}, 'MRAC'), plot(t.ax(4), m, 100*L.eta, o{:}); end
+                Z(end+1, :) = [G.short(c), cellfun(@(x) num_pl(x, 2), {q.rms_load, q.peak_load, q.peak_fault}, 'UniformOutput', false), ...
+                    cellfun(@(x) num_pl(x, 1), {q.activity, q.saturated}, 'UniformOutput', false)]; %#ok<AGROW>
+            end
+            stairs(t.ax(1), m, sc.Tref, 'k--', 'LineWidth', 1, 'DisplayName', 'Tref');
+            stairs(t.ax(4), m, 100*g*sc.theta, 'k--', 'LineWidth', 1.2, 'DisplayName', 'wartość rzeczywista');
+            set(t.ax([1 3 4]), 'XLim', [0 180], 'XTick', 0:20:180); t.ax(2).XLim = [118 150]; t.ax(3).YLim = [0 1.02];
+            legend(t.ax(1), 'Location', 'northeast'); legend(t.ax(4), 'Location', 'southwest');
+            t.tab.Data = Z;
+        end
+    end
+
 %% Zakładka: Anoda
     function t = tab_anode()
         [side, main] = tab_frame('Anoda');
@@ -429,6 +470,142 @@ app.fig.CloseRequestFcn = @close_app;
         end
     end
 
+%% Zakładka: Simulink
+    function t = tab_simulink()
+        [side, main] = tab_frame('Simulink');
+        side.RowHeight = [repmat({20, 26}, 1, 6), {'1x', 40, 8, 46}];
+        main.RowHeight = {'1.25x', '1x', 150}; main.ColumnWidth = {'1x', '1x'};
+        md = {'btms_bloki', 'btms_regulatory', 'btms_10_lat'}; t.name = md;
+        par = struct('keys', {{'LIFE', 'GS_SAFE', 'GS', 'PI', 'STD_90', 'STD_100'}, S.reg.keys, {'LIFE_PRO', 'LIFE_ADAPT', 'LIFE', 'STD_90', 'STD_100'}}, ...
+            'names', {{'LIFE', 'GS-SAFE', 'GS', 'PI', 'STD-90', 'STD-100'}, S.reg.short, {'LIFE-PRO', 'LIFE-ADAPT', 'LIFE', 'STD-90', 'STD-100'}}, ...
+            'tx', {{'Temperatura otoczenia [°C]', 'Dojazd do ładowarki [min]'}, {'Sprawność chłodzenia po awarii [%]', 'Stała czasowa napędu [s]'}, {'Rzeczywiste starzenie [% modelu]', 'Błąd czujnika prądu [%]'}}, ...
+            'lim', {[-10 40; 0 30], [10 100; 1 60], [50 150; -5 5]}, 'val', {[0 15], [60 15], [100 0]}, ...
+            'pic', {{'e22_simulink_bloki', 'e22_simulink_pakiet', 'e22_simulink_regulator', 'e22_simulink_starzenie'}, ...
+                {'e24_simulink_bloki', 'e24_simulink_mrac', 'e24_simulink_lqi'}, ...
+                {'e25_simulink_bloki', 'e25_simulink_rls', 'e25_simulink_pi', 'e25_simulink_starzenie'}}, ...
+            'pn', {{'cały model', 'pakiet 96s50p', 'regulator GS-PI', 'starzenie w sesji'}, {'cały model', 'regulator MRAC', 'regulator LQI i H∞'}, ...
+                {'cały model', 'estymator RLS', 'regulator PI poziomu ochrony', 'starzenie'}});
+        t.model = dropdown_field(side, 'Model z bloczków', {'Sesja szybkiego ładowania', 'Regulatory chłodzenia', 'Pętla SOH, 10 lat'}, {1, 2, 3}, 1);
+        t.st = dropdown_field(side, 'Strategia', par(1).names, par(1).keys, 'LIFE');
+        ls = findobj(side, 'Text', 'Strategia');
+        t.cl = dropdown_field(side, 'Klimat (tylko pętla SOH)', {'Opole', 'Madryt', 'Dubaj'}, clim, 'dubaj');
+        l1 = uilabel(side); t.p1 = uispinner(side);
+        l2 = uilabel(side); t.p2 = uispinner(side);
+        t.pic = dropdown_field(side, 'Pokaż schemat', par(1).pn, par(1).pic, par(1).pic{1});
+        t.info = uilabel(side, 'Text', '', 'WordWrap', 'on', 'VerticalAlignment', 'top', 'FontColor', S.grey);
+        t.open = action_button(side, 'Otwórz model w Simulinku', @open_model, S.blue); t.open.Layout.Row = 14;
+        t.button = compute_button(side, @simulate_tab); t.button.Text = 'Uruchom symulację';
+        t.img = uiimage(main, 'ScaleMethod', 'fit'); t.img.Layout.Row = 1; t.img.Layout.Column = [1 2];
+        for k = 2:-1:1
+            t.ax(k) = uiaxes(main); t.ax(k).Layout.Row = 2; t.ax(k).Layout.Column = k; hold(t.ax(k), 'on'); grid(t.ax(k), 'on');
+        end
+        t.tab = uitable(main, 'ColumnName', {'Wielkość', 'Simulink', 'Skrypt MATLAB'}, 'RowName', {});
+        t.tab.Layout.Row = 3; t.tab.Layout.Column = [1 2]; center_table(t.tab);
+        t.model.ValueChangedFcn = @(~, ~) choose_model(); t.pic.ValueChangedFcn = @(~, ~) show_picture();
+        choose_model();
+        function choose_model()
+            q = par(t.model.Value);
+            set(t.st, 'Items', q.names, 'ItemsData', q.keys, 'Value', q.keys{1});
+            ls.Text = 'Strategia'; if t.model.Value == 2, t.st.Value = 'MRAC'; ls.Text = 'Regulator'; end
+            l1.Text = q.tx{1}; l2.Text = q.tx{2};
+            set_spinner(t.p1, q.lim(1, :), q.val(1)); set_spinner(t.p2, q.lim(2, :), q.val(2));
+            t.cl.Enable = matlab.lang.OnOffSwitchState(t.model.Value == 3);
+            set(t.pic, 'Items', q.pn, 'ItemsData', q.pic, 'Value', q.pic{1}); show_picture();
+            tx = {'Sesja od 20 do 80% SOC: pakiet, limit prądu, GS-PI, obserwator i starzenie. Czas ciągły, ode45.', ...
+                'Skoki strat, zmiana Tref i awaria chłodzenia w 120. minucie. Czas ciągły, ode45.', ...
+                'Starzenie, pomiar pojemności, estymator RLS i regulator PI. Krok 1 miesiąc.'};
+            t.info.Text = ['Model ' md{t.model.Value} '. ' tx{t.model.Value} ' Tylko standardowe bloki, bez MATLAB Function. Pierwsze uruchomienie trwa dłużej, bo Simulink kompiluje model.'];
+            arrayfun(@(a) cla(a), t.ax); arrayfun(@(a) legend(a, 'off'), t.ax); title(t.ax, ''); t.tab.Data = {};
+        end
+        function set_spinner(h, lim, v)
+            h.Limits = [-inf inf]; h.Value = v; h.Limits = lim;
+        end
+        function show_picture()
+            f = fullfile(root, 'figures', [t.pic.Value '.png']);
+            if isfile(f), t.img.ImageSource = f; end
+        end
+        function ok = simulink_ready()
+            ok = license('test', 'Simulink') && ~isempty(ver('simulink'));
+            if ~ok, uialert(app.fig, 'Ta zakładka wymaga Simulinka.', 'Brak Simulinka'); end
+        end
+        function set_parameters()
+            a = t.p1.Value; b = t.p2.Value; s = t.st.Value;
+            switch t.model.Value
+                case 1, btms_blocks_params(a, s, 1, 60*b);
+                case 2, sb = bench_blocks_params(s, a/100); sb.tau = b; assignin('base', 'sb', sb);
+                case 3, soh_blocks_params(s, t.cl.Value, a/100, b/100);
+            end
+        end
+        function open_model(~, ~)
+            if ~simulink_ready(), return, end
+            try
+                set_parameters(); open_system(fullfile(root, 'simulink', [md{t.model.Value} '.slx']));
+            catch err
+                uialert(app.fig, err.message, 'Simulink');
+            end
+        end
+        function simulate_tab(~, ~)
+            if ~simulink_ready(), return, end
+            w = uiprogressdlg(app.fig, 'Title', 'Simulink', 'Message', ['Symulacja modelu ' md{t.model.Value}], 'Indeterminate', 'on');
+            done = onCleanup(@() close(w));
+            try
+                set_parameters(); load_system(fullfile(root, 'simulink', [md{t.model.Value} '.slx']));
+                so = sim(md{t.model.Value});
+                arrayfun(@(a) cla(a), t.ax);
+                switch t.model.Value
+                    case 1, show_session(so);
+                    case 2, show_bench(so);
+                    case 3, show_years(so);
+                end
+            catch err
+                uialert(app.fig, err.message, 'Simulink');
+            end
+        end
+        function pair(a, x1, y1, x2, y2, c, name)
+            plot(a, x1, y1, 'Color', c, 'LineWidth', 3, 'DisplayName', [name ', Simulink']);
+            plot(a, x2, y2, 'k--', 'LineWidth', 1, 'DisplayName', 'skrypt MATLAB');
+        end
+        function axis_text(k, x, y, tt, loc)
+            xlabel(t.ax(k), x); ylabel(t.ax(k), y); title(t.ax(k), tt); axis(t.ax(k), 'auto'); legend(t.ax(k), 'Location', loc);
+        end
+        function rows = compare(names, a, b, d)
+            rows = [names(:), arrayfun(@(x) num_pl(x, d), a(:), 'UniformOutput', false), arrayfun(@(x) num_pl(x, d), b(:), 'UniformOutput', false)];
+        end
+        function show_session(so)
+            dr = 60*t.p2.Value; s = t.st.Value;
+            [q, L] = simulate_session(P, strategy_config(P, s), struct('Ta', t.p1.Value, 'drive_s', dr, 'soc_plug', 0.20, 'dt', 1));
+            x = (so.log_t - dr)/60; ch = x >= 0;
+            pair(t.ax(1), x, so.log_Tc, L.t/60, L.Tc, S.col(s), 'Tc'); pair(t.ax(2), x, so.log_I, L.t/60, L.I, S.col(s), 'prąd');
+            axis_text(1, 'Czas od podłączenia [min]', 'Tc [°C]', 'Temperatura rdzenia', 'southeast');
+            axis_text(2, 'Czas od podłączenia [min]', 'Prąd [A]', 'Prąd pakietu', 'southeast'); t.ax(2).YLim(2) = 330;
+            t.tab.Data = compare({'Czas ładowania [min]', 'Tc,max [°C]', 'Najmniejszy potencjał anody [mV]', 'Utrata pojemności w sesji [ppm]'}, ...
+                [x(end), max(so.log_Tc(ch)), 1000*min(so.log_phi(ch & so.log_I > 1)), so.log_dQ(end)], [q.t_charge_min, q.Tc_max, q.phi_min_mV, q.dQ_ppm], 2);
+        end
+        function show_bench(so)
+            s = t.st.Value; c = strcmp(S.reg.keys, s); sc = bench_scenario(t.p1.Value/100);
+            L = simulate_bench(P, design_regulators(P), s, sc, [1 1 1 1 1 t.p2.Value 0]);
+            [x, i] = unique(so.log_t, 'last'); Q = struct('Tc', interp1(x, so.log_Tc(i), sc.t), 'u', interp1(x, so.log_u(i), sc.t));
+            pair(t.ax(1), sc.t/60, Q.Tc, sc.t/60, L.Tc, S.reg.col{c}, 'Tc'); pair(t.ax(2), sc.t/60, Q.u, sc.t/60, L.u, S.reg.col{c}, 'u');
+            axis_text(1, 'Czas [min]', 'Tc [°C]', 'Temperatura rdzenia', 'northeast'); axis_text(2, 'Czas [min]', 'u', 'Sterowanie chłodzeniem', 'southeast');
+            a = bench_metrics(Q, sc); b = bench_metrics(L, sc);
+            t.tab.Data = compare({'RMS uchybu [K]', 'Największy uchyb po skoku strat [K]', 'Największy uchyb po awarii [K]'}, ...
+                [a.rms_load a.peak_load a.peak_fault], [b.rms_load b.peak_load b.peak_fault], 3);
+            if strcmp(s, 'MRAC'), t.tab.Data(end+1, :) = compare({'Estymata sprawności chłodzenia na końcu [%]'}, 100*so.log_eta(end), 100*L.eta(end), 3); end
+        end
+        function show_years(so)
+            s = t.st.Value; Q = P; Q.k_cal = P.k_cal*t.p1.Value/100; Q.k_cyc = P.k_cyc*t.p1.Value/100;
+            L = simulate_lifetime(Q, s, t.cl.Value, struct('gain_bias', t.p2.Value/100));
+            pair(t.ax(1), so.log_t, 100*so.log_SOH, L.t_years, 100*L.SOH, S.col(s), 'SOH'); limit_line(t.ax(1), 80);
+            axis_text(1, 'Lata', 'SOH [%]', 'Stan zdrowia baterii', 'southwest'); t.ax(1).YLim(1) = min(78, 100*min(L.SOH) - 1);
+            if endsWith(s, {'ADAPT', 'PRO'}), pair(t.ax(2), so.log_t, so.log_lambda, L.t_years, L.lambda, S.col(s), 'λ'); axis_text(2, 'Lata', 'λ', 'Poziom ochrony', 'best'); t.ax(2).YLim = [-0.03 1.05];
+            else, pair(t.ax(2), so.log_t, so.log_E, L.t_years, L.E_TM_kWh, S.col(s), 'energia'); axis_text(2, 'Lata', 'kWh na miesiąc', 'Energia układu termicznego', 'best');
+            end
+            ty = @(v) nnz(v >= P.SOH_EOL)/12;
+            t.tab.Data = compare({'SOH po 10 latach [%]', 'Lata z SOH co najmniej 80%', 'Tc,max w pracy [°C]', 'Energia układu termicznego [kWh/rok]'}, ...
+                [100*so.log_SOH(end), ty(so.log_SOH), max(so.log_Tmax), sum(so.log_E)/10], [100*L.SOH(end), ty(L.SOH), max(L.Tc_max_active), sum(L.E_TM_kWh)/10], 2);
+        end
+    end
+
 %% Zakładka: Wyniki
     function t = tab_gallery()
         tb = uitab(tabs, 'Title', 'Wyniki');
@@ -441,15 +618,12 @@ app.fig.CloseRequestFcn = @close_app;
         t.list.Layout.Row = [1 2];
         t.img = uiimage(gl, 'ScaleMethod', 'fit');
         t.img.Layout.Row = 1; t.img.Layout.Column = 2;
-        bg = uigridlayout(gl, [1 3], 'ColumnWidth', {'1x', 160, 160}, 'Padding', 0);
-        t.cap = uilabel(bg, 'Text', '', 'WordWrap', 'on', 'FontSize', 13);
-        action_button(bg, 'Otwórz plik', @(~, ~) open_file(fullfile(root, 'figures', [t.list.Value '.png'])), S.blue);
-        action_button(bg, 'Folder wykresów', @(~, ~) open_file(fullfile(root, 'figures')), S.blue);
+        t.cap = uilabel(gl, 'Text', '', 'FontSize', 14, 'FontWeight', 'bold', 'FontColor', S.navy, 'HorizontalAlignment', 'center');
         if ~isempty(names), show(names{1}); end
         function show(n)
             t.list.Value = n;
             t.img.ImageSource = fullfile(root, 'figures', [n '.png']);
-            t.cap.Text = [figure_title(n) '. Plik: figures/' n '.png'];
+            t.cap.Text = figure_title(n);
         end
     end
 
@@ -495,6 +669,17 @@ app.fig.CloseRequestFcn = @close_app;
              'e22_simulink_starzenie', 'E22 Podsystem starzenia w sesji'
              'e22_simulink_zgodnosc', 'E22 Zgodność bloków i skryptu'
              'e23_charging_pareto', 'E23 Front Pareto szybkiego ładowania'
+             'e24_regulatory', 'E24 Porównanie metod sterowania'
+             'e24_simulink_bloki', 'E24 Model Simulink: stanowisko'
+             'e24_simulink_lqi', 'E24 Podsystem LQI i H∞'
+             'e24_simulink_mrac', 'E24 Podsystem MRAC'
+             'e24_simulink_zgodnosc', 'E24 Zgodność bloków i skryptu'
+             'e24_synteza', 'E24 Synteza LQI, H∞ i MRAC'
+             'e25_petla_soh', 'E25 Pętla SOH: Simulink i odporność'
+             'e25_simulink_bloki', 'E25 Model Simulink: 10 lat'
+             'e25_simulink_pi', 'E25 Podsystem regulatora PI'
+             'e25_simulink_rls', 'E25 Podsystem estymatora RLS'
+             'e25_simulink_starzenie', 'E25 Podsystem starzenia'
              'macierz_wymagan', 'Macierz wymagań'
              'przeglad_wynikow', 'Przegląd wyników'
              'schemat_modelu', 'Schemat modelu'
@@ -562,9 +747,6 @@ app.fig.CloseRequestFcn = @close_app;
     end
     function center_table(h)
         addStyle(h, uistyle('HorizontalAlignment', 'center'), 'column', 2:numel(h.ColumnName));
-    end
-    function open_file(f)
-        if ispc, winopen(f); else, open(f); end
     end
     function close_app(~, ~)
         if ~isempty(app.timer) && isvalid(app.timer), stop(app.timer); delete(app.timer); end
