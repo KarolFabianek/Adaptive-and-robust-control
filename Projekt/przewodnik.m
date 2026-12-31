@@ -1,7 +1,7 @@
 function przewodnik(start, tryb)
 %PRZEWODNIK  Cały projekt krok po kroku: wyjaśnienie, obliczenia na żywo, wykres i wniosek.
 %
-%   przewodnik              14 rozdziałów, Enter przechodzi dalej, q kończy
+%   przewodnik              17 rozdziałów, Enter przechodzi dalej, q kończy
 %   przewodnik(7)           start od rozdziału 7
 %   przewodnik(1, 'auto')   bez zatrzymywania
 if nargin < 1, start = 1; end
@@ -10,7 +10,7 @@ root = bms_setup();
 P = bms_params();
 S = plot_style();
 rozdz = {@rozdzial_obiekt, @rozdzial_anoda, @rozdzial_starzenie, @rozdzial_gain_scheduling, @rozdzial_ladowanie, @rozdzial_rls, @rozdzial_stabilnosc, @rozdzial_awaria, @rozdzial_10_lat, @rozdzial_odpornosc, @rozdzial_moduly, ...
-    @rozdzial_metody, @rozdzial_simulink, @rozdzial_wymagania};
+    @rozdzial_metody, @rozdzial_estymacja, @rozdzial_limit_odporny, @rozdzial_mpc, @rozdzial_simulink, @rozdzial_wymagania};
 for k = start:numel(rozdz)
     fprintf('\n%s\n', repmat('=', 1, 88));
     fprintf('  %d/%d  ', k, numel(rozdz));
@@ -281,22 +281,84 @@ wypisz_wniosek(sprintf(['Uchyb po skoku strat maleje z %.1f K (PI) do %.1f K (LQ
 end
 
 %% 13
+function rozdzial_estymacja(P, S, k, ~)
+wypisz_opis('Skąd sterownik zna SOC i rezystancję', { ...
+    'BMS mierzy tylko prąd, napięcie i temperaturę powierzchni. SOC trzeba oszacować.'
+    'Całkowanie prądu nie poprawia błędu startowego, a przesunięcie czujnika zwiększa błąd z czasem.'
+    'Filtr EKF-AR szacuje cztery stany: SOC, napięcie V1, przesunięcie czujnika prądu i mnożnik rezystancji.'
+    'Wariancja pomiaru dopasowuje się do innowacji (adaptacja), a waga Hubera ogranicza próbki odstające (odporność).'});
+o = struct('r_scale', 1.25, 'seed', 3, 'sensor', struct('e_soc', -0.15, 'off_I', 2, 'gain_I', 0.005, 'p_out', 0.01));
+L = simulate_estimation(P, o); m = L.t/60; w = L.t > 600; nm = {'całkowanie prądu', 'EKF', 'EKF-AR'}; cl = {S.grey, S.orange, S.blue}; e = zeros(1, 3);
+nowe_okno(k, 'Estymacja SOC');
+nexttile; hold on
+for j = 1:3, plot(m, 100*(L.soc_hat(:, j) - L.soc), 'Color', cl{j}, 'DisplayName', nm{j}); e(j) = 100*rms(L.soc_hat(w, j) - L.soc(w)); end
+ylim([-16 6]); xlabel('Czas [min]'); ylabel('Błąd SOC [p.p.]'); title('Start z błędem −15 p.p., czujnik +2 A'); legend('Location', 'southeast');
+nexttile; plot(m, L.r, 'Color', S.blue); yline(1.25, 'k--', 'wartość rzeczywista'); ylim([0.9 1.4]);
+xlabel('Czas [min]'); ylabel('Mnożnik rezystancji'); title('Filtr rozpoznaje większą rezystancję');
+wypisz_wniosek(sprintf(['Błąd RMS SOC po 10 min: całkowanie %.1f p.p., EKF %.2f p.p., EKF-AR %.2f p.p. ' ...
+    'Rezystancja %.3f zamiast 1.250. Losowe przypadki i dane NASA: exp26_state_estimation.'], e, L.r(end)));
+end
+
+%% 14
+function rozdzial_limit_odporny(P, S, k, ~)
+wypisz_opis('Limit prądu, gdy rezystancja baterii jest inna niż w modelu', { ...
+    'LIFE liczy bezpieczny prąd z rezystancji anody. Zapas 15 mV wystarcza na błąd około 10 do 17%.'
+    'LIFE-ROB przyjmuje najgorszy przypadek: rezystancję anody większą o 43%.'
+    'LIFE-ADR bierze rezystancję z filtru EKF-AR i dodaje niepewność estymaty (dwa odchylenia).'
+    'Próba: otoczenie -5°C, rezystancja większa o 30%, czujnik prądu przesunięty o 1 A.'});
+Pt = P; Pt.R0_ref = 1.3*P.R0_ref; Pt.R1_ref = 1.3*P.R1_ref; Pt.R_an_ref = 1.3*P.R_an_ref;
+o = struct('Ta', -5, 'soc_plug', 0.2, 'drive_s', 0, 'sensor', struct('off_I', 1)); s = {'LIFE', 'LIFE_ROB', 'LIFE_ADR'}; F = zeros(1, 3);
+nowe_okno(k, 'Odporny limit anody'); a1 = nexttile; hold on; a2 = nexttile; hold on
+for j = 1:3
+    [r, L] = simulate_session(Pt, strategy_config(P, s{j}), o, P); F(j) = r.phi_min_mV; i = 1:numel(L.t)-1;
+    plot(a1, L.t(i)/60, 1e3*L.phi(i), 'Color', S.col(s{j}), 'DisplayName', S.short(s{j})); plot(a2, L.t(i)/60, L.I(i), 'Color', S.col(s{j}), 'DisplayName', S.short(s{j}));
+    fprintf('  %-9s czas %s min, najmniejszy potencjał anody %s mV, litowanie %s ppm\n', S.short(s{j}), num_pl(r.t_charge_min, 1), num_pl(r.phi_min_mV, 1), num_pl(r.Q_pl_ppm, 0));
+end
+yline(a1, 0, 'k--', 'HandleVisibility', 'off'); xlabel(a1, 'Czas [min]'); ylabel(a1, 'Potencjał anody [mV]'); title(a1, 'Poniżej 0 V powstaje metaliczny lit'); legend(a1, 'Location', 'southeast');
+xlabel(a2, 'Czas [min]'); ylabel(a2, 'Prąd pakietu [A]'); title(a2, 'Prąd ładowania'); legend(a2, 'Location', 'southeast'); ylim(a2, [0 330]);
+wypisz_wniosek(sprintf(['Limit nominalny schodzi do %.0f mV i powoduje litowanie. Odporny ma co najmniej %.0f mV, adaptacyjny %.0f mV. ' ...
+    'W 200 losowych sesjach adaptacja kosztuje średnio 0.6 min, limit odporny 1.6 min (exp28_robust_anode_limit).'], F));
+end
+
+%% 15
+function rozdzial_mpc(P, S, k, root)
+wypisz_opis('Czy da się ładować szybciej: sterowanie predykcyjne', { ...
+    'MPC co 30 s planuje prąd i temperaturę na 15 min naprzód. Minimalizuje czas, energię i utratę pojemności.'
+    'Ograniczenia: prąd stacji, potencjał anody, napięcie i temperatura rdzenia.'
+    'Zadanie programowania kwadratowego rozwiązuje własna metoda punktu wewnętrznego (qp_ipm).'
+    'Próba: samochód podłączony na mrozie -10°C, bez podgrzewania w drodze.'});
+s = {'LIFE', 'MPC'}; Z = cell(1, 2);
+nowe_okno(k, 'Sterowanie predykcyjne'); a1 = nexttile; hold on; a2 = nexttile; hold on
+for j = 1:2
+    [Z{j}, L] = simulate_session(P, strategy_config(P, s{j}), struct('Ta', -10, 'soc_plug', 0.2, 'drive_s', 0));
+    plot(a1, L.t/60, L.I, 'Color', S.col(s{j}), 'DisplayName', s{j}); plot(a2, L.t/60, L.u, 'Color', S.col(s{j}), 'DisplayName', s{j});
+end
+xlabel(a1, 'Czas [min]'); ylabel(a1, 'Prąd pakietu [A]'); title(a1, 'Prąd ładowania'); legend(a1, 'Location', 'southeast'); ylim(a1, [0 330]);
+xlabel(a2, 'Czas [min]'); ylabel(a2, 'Sterowanie termiczne u'); title(a2, 'Grzanie u < 0, chłodzenie u > 0'); legend(a2, 'Location', 'southeast'); ylim(a2, [-1.1 1.1]);
+pokaz_obraz(k, root, 'e27_mpc');
+wypisz_wniosek(sprintf(['Czas: LIFE %.1f min, MPC %.1f min. Energia: %.2f i %.2f kWh. Reguły LIFE są bliskie optimum, ' ...
+    'a MPC pokazuje, ile energii można oddać za czas (exp27_mpc_charging).'], Z{1}.t_charge_min, Z{2}.t_charge_min, Z{1}.E_TM_kWh, Z{2}.E_TM_kWh));
+end
+
+%% 16
 function rozdzial_simulink(~, ~, k, root)
-wypisz_opis('Trzy pętle sterowania w Simulinku ze standardowych bloków', { ...
+wypisz_opis('Cztery modele w Simulinku ze standardowych bloków', { ...
     'btms_bloki: sesja szybkiego ładowania z podgrzewaniem, limitem prądu, GS-PI, obserwatorem i starzeniem.'
     'btms_regulatory: PI, GS, LQI, H-nieskończoność, SMC i MRAC w próbie z awarią chłodzenia.'
     'btms_10_lat: starzenie, pomiar pojemności, estymator RLS i regulator PI poziomu ochrony.'
+    'btms_estymator: ogniwo, czujniki i filtr Kalmana EKF-AR z rachunkiem macierzowym.'
     'Żaden z tych modeli nie zawiera bloków MATLAB Function. Dwuklik na podsystemie pokazuje bloki w środku.'});
 A = readtable(fullfile(root, 'results', 'e22_simulink_blocks.csv'));
 B = readtable(fullfile(root, 'results', 'e24_simulink_blocks.csv'));
 C = readtable(fullfile(root, 'results', 'e25_simulink_10_lat.csv'));
-for f = {'e22_simulink_bloki', 'e24_simulink_bloki', 'e25_simulink_bloki'}, pokaz_obraz(k, root, f{1}); end
-wypisz_wniosek(sprintf(['Największe różnice względem skryptu: czas ładowania %.2f min, temperatura rdzenia %.3f K, SOH przez 10 lat %.2f p.p. ' ...
+E = readtable(fullfile(root, 'results', 'e26_simulink_blocks.csv'));
+for f = {'e22_simulink_bloki', 'e24_simulink_bloki', 'e25_simulink_bloki', 'e26_simulink_bloki'}, pokaz_obraz(k, root, f{1}); end
+wypisz_wniosek(sprintf(['Największe różnice względem skryptu: czas ładowania %.2f min, temperatura rdzenia %.3f K, SOH przez 10 lat %.2f p.p., estymata SOC %.0e p.p. ' ...
     'Uruchomienie: panel, zakładka Simulink, albo open_model btms_10_lat.'], ...
-    max(abs(A.t_charge_blocks_min - A.t_charge_matlab_min)), max(B.max_dTc_K), max(C.max_dSOH_pp)));
+    max(abs(A.t_charge_blocks_min - A.t_charge_matlab_min)), max(B.max_dTc_K), max(C.max_dSOH_pp), max(E.max_dSOC_pp)));
 end
 
-%% 14
+%% 17
 function rozdzial_wymagania(~, ~, k, root)
 wypisz_opis('Czy wymagania są spełnione i czy nastawy są najlepsze', { ...
     'Macierz zbiera cztery kryteria po 10 latach: SOH, lata do 80%, litowanie i temperaturę rdzenia.'

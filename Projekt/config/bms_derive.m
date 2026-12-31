@@ -8,4 +8,7 @@ P.C_total = P.ns*P.np*P.m_cell*P.cp;                % 207 kJ/K
 P.Cc = P.C_frac*P.C_total;
 P.Cs = (1 - P.C_frac)*P.C_total;
 P.Rgas = 8.314;
+% Utrata pojemności na jednostkę stresu po około 3 latach (3*365 dni, 180 cykli)
+P.mpc.dQ_cal = P.k_cal*P.z_cal*(3*365)^(P.z_cal - 1);
+P.mpc.dQ_cyc = P.k_cyc*P.z_cyc*180^(P.z_cyc - 1);
 end

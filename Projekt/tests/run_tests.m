@@ -248,9 +248,9 @@ e = [abs(L.eta(7100) - 1), abs(L.eta(end) - 0.6)];
 res(end+1,:) = {'T32 MRAC: P > 0, pochodna V ujemna, estymata sprawności 100% i 60%', ...
     min(eig(M.P)) > 0 && max(eig(r)) < 0 && all(e < 0.01), sprintf('%.3f i %.3f', L.eta(7100), L.eta(end))};
 
-%% T33: trzy modele Simulink tylko ze standardowych bloków, model E09 jako próba kontrolna
-[n1, z1] = slx_blocks({'btms_bloki', 'btms_regulatory', 'btms_10_lat'}); [~, z2] = slx_blocks({'btms_life_simulink'});
-res(end+1,:) = {'T33 modele z bloczków bez MATLAB Function i S-Function', z1 == 0 && z2 > 0 && n1 > 800, ...
+%% T33: cztery modele Simulink tylko ze standardowych bloków, model E09 jako próba kontrolna
+[n1, z1] = slx_blocks({'btms_bloki', 'btms_regulatory', 'btms_10_lat', 'btms_estymator'}); [~, z2] = slx_blocks({'btms_life_simulink'});
+res(end+1,:) = {'T33 modele z bloczków bez MATLAB Function i S-Function', z1 == 0 && z2 > 0 && n1 > 1000, ...
     sprintf('%d bloków, funkcji %d', n1, z1)};
 
 %% T34: tablice obciążenia modelu btms_10_lat aktualne i zgodne z simulate_day
@@ -261,6 +261,42 @@ st = simulate_day(P, P, cfg, init_state(ambient_temp(C, doy, 0, 0), cfg.soc_ac, 
 S1 = (365/12 - P.dc_per_month)*D1.S + P.dc_per_month*D2.S;
 e = max(abs(S1 - squeeze(Lt.S(7, end, end, :))'));
 res(end+1,:) = {'T34 tablice pętli SOH zgodne z modelem doby i parametrami P', isequaln(W.P, P) && e < 1e-9, sprintf('%.1e', e)};
+
+%% T35: filtr EKF-AR przy błędach czujników, rezystancji większej o 25% i starcie z błędem 15 p.p.
+o = struct('r_scale', 1.25, 'sensor', struct('e_soc', -0.15, 'off_I', 2, 'gain_I', 0.005, 'p_out', 0.01));
+L = simulate_estimation(P, o); w = L.t > 600;
+e = [100*rms(L.soc_hat(w, 3) - L.soc(w)), abs(L.r(end) - 1.25), abs(L.b(end) - 2)];
+res(end+1,:) = {'T35 EKF-AR: RMSE SOC do 0,5 p.p., rezystancja do 2%, przesunięcie do 0,4 A', all(e < [0.5 0.025 0.4]), ...
+    sprintf('%.2f p.p., %.3f, %.2f A', e)};
+
+%% T36: spójność filtru, błąd SOC w granicach 3 odchyleń z macierzy kowariancji
+L = simulate_estimation(P, struct('sensor', struct('e_soc', 0.1, 'off_I', 1)));
+e = 100*mean(abs(L.soc_hat(:, 3) - L.soc) < 3*L.sd);
+res(end+1,:) = {'T36 EKF-AR: błąd SOC w granicach 3 sigma przez co najmniej 99% czasu', e >= 99, sprintf('%.1f%%', e)};
+
+%% T37: solver QP, rozwiązanie znane analitycznie i warunki KKT dla losowych zadań
+rs = RandStream('mt19937ar', 'Seed', 5); c = 3*randn(rs, 8, 1);
+z = qp_ipm(eye(8), -c, [eye(8); -eye(8)], ones(16, 1)); e = max(abs(z - min(max(c, -1), 1))); g = 0;
+for k = 1:30
+    M = randn(rs, 12); [~, q] = qp_ipm(M'*M + 0.01*eye(12), randn(rs, 12, 1), randn(rs, 25, 12), 0.1 + rand(rs, 25, 1)); g = max(g, q.kkt);
+end
+res(end+1,:) = {'T37 solver QP: rzut na kostkę i reszta KKT', e < 1e-5 && g < 1e-6, sprintf('%.1e i %.1e', e, g)};
+
+%% T38: MPC dotrzymuje ograniczeń i nie jest wolniejsze od LIFE o więcej niż 1 min
+o = struct('Ta', -10, 'soc_plug', 0.2, 'drive_s', 0);
+a = simulate_session(P, strategy_config(P, 'MPC'), o); b = simulate_session(P, strategy_config(P, 'LIFE'), o);
+res(end+1,:) = {'T38 MPC w -10°C: anoda, temperatura, czas względem LIFE', ...
+    a.done && a.phi_min_mV > 0 && a.Tc_max < P.mpc.Tc_max + 0.5 && abs(a.t_charge_min - b.t_charge_min) < 1, sprintf('%.1f i %.1f min', a.t_charge_min, b.t_charge_min)};
+
+%% T39: rezystancja większa o 30%, limit nominalny zawodzi, odporny i adaptacyjny chronią anodę
+Pt = P; Pt.R0_ref = 1.3*P.R0_ref; Pt.R1_ref = 1.3*P.R1_ref; Pt.R_an_ref = 1.3*P.R_an_ref; o.Ta = -5; o.sensor = struct('off_I', 1); e = zeros(1, 3);
+s = {'LIFE', 'LIFE_ROB', 'LIFE_ADR'};
+for k = 1:3, r = simulate_session(Pt, strategy_config(P, s{k}), o, P); e(k) = r.phi_min_mV; end
+res(end+1,:) = {'T39 rezystancja +30%: LIFE poniżej 0 V, LIFE-ROB i LIFE-ADR powyżej', e(1) < 0 && all(e(2:3) > 0), sprintf('%.1f, %.1f, %.1f mV', e)};
+
+%% T40: estymator na pomiarach NASA B0005
+Z = nasa_soc_validation(P); q = Z.summary; e = q.rmse_mean_pp;
+res(end+1,:) = {'T40 pomiary NASA B0005: EKF-AR dokładniejszy niż EKF i całkowanie prądu', e(3) < e(2) && e(2) < e(1) && e(3) < 3, sprintf('%.1f, %.1f, %.1f p.p.', e)};
 
 ok = all(cell2mat(res(:,2)));
 for k = 1:size(res, 1)

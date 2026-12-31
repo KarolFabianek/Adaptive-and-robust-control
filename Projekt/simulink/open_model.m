@@ -4,13 +4,14 @@ function [ok, msg] = open_model(name)
 %   open_model btms_bloki           sesja szybkiego ładowania (domyślnie)
 %   open_model btms_regulatory      regulatory chłodzenia
 %   open_model btms_10_lat          pętla SOH przez 10 lat
+%   open_model btms_estymator       filtr Kalmana EKF-AR
 %   open_model btms_life_simulink   pierwsza wersja z blokami MATLAB Function
 %
 %   Gdy system blokuje okno edytora Simulinka, funkcja pokazuje obraz schematu.
 %   Model jest wtedy wczytany i można go symulować poleceniem sim(nazwa).
 if nargin < 1, name = 'btms_bloki'; end
 pic = struct('btms_bloki', 'e22_simulink_bloki', 'btms_regulatory', 'e24_simulink_bloki', ...
-    'btms_10_lat', 'e25_simulink_bloki', 'btms_life_simulink', 'e09_simulink_diagram');
+    'btms_10_lat', 'e25_simulink_bloki', 'btms_estymator', 'e26_simulink_bloki', 'btms_life_simulink', 'e09_simulink_diagram');
 if ~isfield(pic, name), error('open_model:name', 'Nieznany model: %s. Dostępne: %s.', name, strjoin(fieldnames(pic)', ', ')); end
 here = fileparts(mfilename('fullpath')); ok = true; msg = '';
 load_system(fullfile(here, [name '.slx']));

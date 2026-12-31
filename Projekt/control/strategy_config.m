@@ -19,6 +19,13 @@ function cfg = strategy_config(P, name, lambda)
 %     LIFE_ADAPT  LIFE z pętlą SOH, która zmienia lambda
 %     LIFE_PRO    LIFE_ADAPT z chłodzeniem postojowym z energii baterii,
 %                 gdy auto stoi bez ładowarki
+%   Warianty szybkiego ładowania:
+%     MPC         LIFE, w którym prąd i temperaturę wyznacza sterowanie
+%                 predykcyjne (mpc_charging), a limity LIFE są zabezpieczeniem
+%     LIFE_ROB    LIFE z limitem anody odpornym na błąd R_an do 43%
+%     LIFE_ADR    LIFE z limitem anody adaptowanym estymatą rezystancji
+%                 (soc_ekf) i odpornym na pozostałe 10% błędu
+%     MPC_ADR     MPC z limitem anody jak w LIFE_ADR
 %
 %   lambda od 0 do 1: 0 to największy komfort, 1 to największa ochrona baterii.
 
@@ -27,7 +34,7 @@ if nargin < 3, lambda = P.lambda0; end
 cfg = struct('name', name, 'cool_mode', 2, 'cc_u', 0, 'ff', 0, 'derate', 0, ...
     'std_table', 0, 'taper', 1, 'plating', 0, 'precond', 0, ...
     'I_cap', P.I_dc_max, 'Vmax', P.V_max_cell, 'soc_ac', 0.9, 'jit', 0, ...
-    'park_guard', 0, 'off_guard', 0, 'T_off_max', 99, 'T_park_max', 99, 'Tref_drive', 99, 'adaptive', 0, ...
+    'mpc', 0, 'adapt_R', 0, 'delta_an', 0, 'park_guard', 0, 'off_guard', 0, 'T_off_max', 99, 'T_park_max', 99, 'Tref_drive', 99, 'adaptive', 0, ...
     'lambda', NaN);
 
 switch name
@@ -51,6 +58,13 @@ switch name
             cfg.off_guard = 1; cfg.T_off_max = P.T_off_max;
         end
         cfg = apply_lambda(P, cfg, lambda);
+    case {'MPC', 'LIFE_ROB', 'LIFE_ADR', 'MPC_ADR'}
+        cfg = strategy_config(P, 'LIFE', lambda);
+        cfg.name = name;
+        cfg.mpc = double(startsWith(name, 'MPC'));
+        cfg.adapt_R = double(endsWith(name, '_ADR'));
+        if strcmp(name, 'LIFE_ROB'), cfg.delta_an = P.delta_an_rob; end
+        if cfg.adapt_R, cfg.delta_an = P.delta_an_adr; end
     otherwise
         error('strategy_config:unknown', 'Nieznana strategia: %s', name);
 end

@@ -1,4 +1,4 @@
-# Podsumowanie wyników (wygenerowane przez run_all.m, 2026-12-28 09:14, MATLAB R2026b)
+# Podsumowanie wyników (wygenerowane przez run_all.m, 2026-12-31 13:35, MATLAB R2026b)
 
 Testy poprawności: wszystkie zaliczone
 
@@ -231,6 +231,48 @@ Starzenie różne od modelu, Dubaj, SOH po 10 latach:
 | 110% | 65,8% | 74,1% | 78,8% | 80,0% |
 | 120% | 62,7% | 71,8% | 76,9% | 78,3% |
 | 130% | 59,7% | 69,4% | 75,4% | 76,7% |
+
+## E26. Estymacja SOC
+
+Symulacja: 100 losowych przejazdów z błędami czujników i modelu. Pomiary: ogniwo NASA B0005, start z błędem −20 p.p.
+
+| estymator | RMSE, symulacja: średnia i najgorsza | RMSE, NASA: średnia i najgorsza |
+|---|---:|---:|
+| CC | 9,02 i 19,63 p.p. | 19,69 i 22,91 p.p. |
+| EKF | 0,70 i 1,90 p.p. | 3,77 i 9,79 p.p. |
+| EKF-AR | 0,34 i 0,72 p.p. | 1,75 i 3,80 p.p. |
+
+Błąd RMS mnożnika rezystancji: 1,2%, przesunięcia czujnika prądu: 0,14 A.
+
+Model Simulink ze standardowych bloków: największa różnica estymaty SOC względem skryptu 1,3e-13 p.p.
+
+## E27. Sterowanie predykcyjne szybkim ładowaniem (od 20 do 80% SOC, bez dojazdu)
+
+| stacja | otoczenie | LIFE: czas, energia, utrata | MPC: czas, energia, utrata |
+|---:|---:|---:|---:|
+| 300 A | -20 °C | 38,8 min, 2,45 kWh, 61 ppm | 39,0 min, 2,43 kWh, 57 ppm |
+| 300 A | -10 °C | 31,7 min, 1,73 kWh, 67 ppm | 32,0 min, 1,70 kWh, 62 ppm |
+| 300 A | 0 °C | 25,7 min, 1,10 kWh, 75 ppm | 26,0 min, 1,04 kWh, 70 ppm |
+| 300 A | 10 °C | 21,9 min, 0,61 kWh, 88 ppm | 22,0 min, 0,52 kWh, 80 ppm |
+| 300 A | 25 °C | 21,0 min, 0,42 kWh, 113 ppm | 21,0 min, 0,46 kWh, 100 ppm |
+| 300 A | 35 °C | 21,0 min, 0,70 kWh, 129 ppm | 21,0 min, 0,72 kWh, 121 ppm |
+| 500 A | -20 °C | 34,1 min, 2,58 kWh, 152 ppm | 34,0 min, 2,74 kWh, 167 ppm |
+| 500 A | -10 °C | 26,6 min, 1,87 kWh, 169 ppm | 26,5 min, 2,02 kWh, 182 ppm |
+| 500 A | 0 °C | 20,1 min, 1,24 kWh, 197 ppm | 20,0 min, 1,39 kWh, 208 ppm |
+| 500 A | 10 °C | 15,6 min, 0,77 kWh, 232 ppm | 15,5 min, 0,88 kWh, 239 ppm |
+| 500 A | 25 °C | 13,7 min, 0,59 kWh, 291 ppm | 14,0 min, 0,60 kWh, 287 ppm |
+| 500 A | 35 °C | 14,9 min, 0,72 kWh, 293 ppm | 15,0 min, 0,72 kWh, 287 ppm |
+
+## E28. Limit potencjału anody przy nieznanej rezystancji, 200 losowych sesji
+
+| limit | sesje z potencjałem poniżej 0 V | najmniejszy potencjał | średnie litowanie | mediana czasu |
+|---|---:|---:|---:|---:|
+| STD-90 | 34,5% | -44,4 mV | 128 ppm | 54,1 min |
+| LIFE | 28,5% | -54,3 mV | 61 ppm | 21,9 min |
+| LIFE-ROB | 0,0% | 10,0 mV | 0 ppm | 23,1 min |
+| LIFE-ADR | 0,0% | 14,9 mV | 0 ppm | 22,4 min |
+| MPC-ADR | 0,0% | 14,9 mV | 0 ppm | 23,0 min |
+| wzorzec | 0,0% | 9,8 mV | 0 ppm | 21,9 min |
 
 ## Macierz wymagań (10 lat)
 

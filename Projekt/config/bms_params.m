@@ -37,6 +37,8 @@ P.x100    = 0.80;       % [L] stopień zlitowania anody przy SOC = 1
 P.R_an_ref = 0.014;     % [Z] rezystancja anody przy 25°C [Ohm], przy 1C litowanie poniżej około 14°C
 P.Ea_an    = 50e3;      % [L] energia aktywacji przenoszenia ładunku [J/mol]
 P.phi_margin = 0.015;   % [Z] zapas potencjału anody w strategii LIFE [V]
+P.delta_an_rob = 0.43;  % [Z] błąd R_an w limicie odpornym: 1,3 razy 1,1 minus 1 [-]
+P.delta_an_adr = 0.10;  % [Z] błąd R_an pozostały po adaptacji estymatą rezystancji [-]
 P.k_pl     = 1.0;       % [Z] udział prądu w litowaniu na 1 V nadpotencjału [1/V]
 P.f_pl_max = 0.10;      % [Z] największy udział prądu w litowaniu [-]
 P.eta_irr  = 0.20;      % [L] część osadzonego litu tracona trwale [-]
@@ -141,6 +143,30 @@ P.sensor.soc2    = 0.80;  % [Z] SOC po ładowaniu
 P.sensor.sigma_U = 0.005; % [L] odchylenie pomiaru napięcia ogniwa [V]
 P.sensor.bias_I  = 0;     % [Z] błąd wzmocnienia czujnika prądu [-]
 P.sensor.sigma_I = 0.005; % [Z] odchylenie błędu całki prądu w oknie [-]
+
+%% Estymator SOC: rozszerzony filtr Kalmana (soc_ekf, E26)
+P.ekf.sigma_V = 0.005;  % [L] odchylenie pomiaru napięcia razem z błędem modelu [V]
+P.ekf.s0_soc = 0.15;    % [Z] początkowa niepewność SOC [-]
+P.ekf.s0_V1  = 0.01;    % [Z] początkowa niepewność napięcia V1 [V]
+P.ekf.s0_b   = 0.04;    % [Z] niepewność przesunięcia czujnika, 2 A w pakiecie [A na ogniwo]
+P.ekf.s0_r   = 0.20;    % [Z] niepewność mnożnika rezystancji [-]
+P.ekf.q_soc  = 1e-5;    % [Z] szum procesu SOC [1/sqrt(s)]
+P.ekf.q_V1   = 2e-4;    % [Z] szum procesu V1 [V/sqrt(s)]
+P.ekf.q_b    = 2e-5;    % [Z] szum procesu przesunięcia czujnika [A/sqrt(s)]
+P.ekf.q_r    = 5e-4;    % [Z] szum procesu mnożnika rezystancji [1/sqrt(s)]
+P.ekf.huber  = 3;       % [L] próg wagi Hubera w odchyleniach innowacji [-]
+P.ekf.T_inn  = 60;      % [Z] stała czasowa filtru mocy innowacji [s]
+
+%% Sterowanie predykcyjne szybkim ładowaniem (mpc_charging, E27)
+P.mpc.Ts      = 30;     % [Z] okres próbkowania [s]
+P.mpc.N       = 30;     % [Z] horyzont, 15 min [kroki]
+P.mpc.Tc_max  = 37;     % [Z] ograniczenie temperatury rdzenia, 3 K zapasu do 40°C [°C]
+P.mpc.w_E     = 0.1;    % [Z] waga energii układu termicznego [min/kWh]
+P.mpc.w_Q     = 0.01;   % [Z] waga utraty pojemności [min/ppm]
+P.mpc.w_slack = 5;      % [Z] kara za przekroczenie ograniczenia w jednym kroku [min]
+P.mpc.prox    = 0.5;    % [Z] tłumienie zmiany sterowania między iteracjami
+P.mpc.trust   = 0.5;    % [Z] największa zmiana sterowania w iteracji [-]
+P.mpc.n_start = 8;      % [Z] iteracje przy pierwszym uruchomieniu
 
 %% Wielkości pochodne
 P = bms_derive(P);

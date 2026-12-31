@@ -14,6 +14,8 @@ function [res, log] = simulate_session(P, cfg, opts, Pc)
 %     A_ref       stan, dla którego liczona jest utrata pojemności na sesję
 %     dt          krok [s] (1)
 %     t_max       największy czas ładowania [s] (7200)
+%     sensor      czujniki i estymator SOC (sensor_init). Bez tego pola
+%                 regulator zna prawdziwy SOC
 %
 %   res zawiera wskaźniki sesji: czas ładowania, maksymalną temperaturę
 %   rdzenia, energię układu termicznego, minimalny potencjał anody,
@@ -37,6 +39,7 @@ A = opts.A;
 % SOC na początku dojazdu dobrany tak, aby przy ładowarce wynosił około soc_plug
 soc0 = opts.soc_plug + P.P_highway*opts.drive_s/3600/1000/(P.E_pack_kWh*A.SOH);
 st = init_state(opts.T0, soc0, A.SOH);
+if isfield(opts, 'sensor'), st.est = sensor_init(Pc, soc0, opts.sensor); end
 
 n_drive = round(opts.drive_s/dt);
 n_max   = n_drive + round(opts.t_max/dt);
@@ -44,6 +47,7 @@ L = nan(n_max, 15);
 Sdrive = [0 0 0];
 Scharge = [0 0 0];
 lim_log = nan(n_max, 6);
+El = nan(n_max, 4);             % SOC, b i r z estymatora, odchylenie SOC
 
 seg_drive = struct('mode', 1, 'P_drive', P.P_highway, 'soc_target', 1, 'charge_en', 0, 'precond', 1);
 seg_dc    = struct('mode', 2, 'P_drive', 0, 'soc_target', opts.soc_target, 'charge_en', 0, 'precond', 0);
@@ -52,6 +56,7 @@ k = 0;
 for i = 1:n_drive
     k = k + 1;
     [st, L(k,:), S] = bms_step(P, Pc, cfg, st, seg_drive, opts.Ta, dt);
+    El(k,:) = est_row(st);
     Sdrive = Sdrive + S;
 end
 soc_plug = st.x(3);
@@ -62,14 +67,16 @@ for i = 1:round(opts.t_max/dt)
     k = k + 1;
     [~, lim_log(k,:)] = charge_controller(Pc, cfg, true, st.x(3), opts.soc_target, st.Tc_hat, st.x(4), st.SOH_hat, dt);
     [st, L(k,:), S] = bms_step(P, Pc, cfg, st, seg_dc, opts.Ta, dt);
+    El(k,:) = est_row(st);
     Scharge = Scharge + S;
-    if st.x(3) >= opts.soc_target - 1e-4 || (i > 10 && L(k,1) <= 0)
+    if El(k,1) >= opts.soc_target - 1e-4 || (i > 10 && L(k,1) <= 0)
         done = true;
         break
     end
 end
 L = L(1:k,:);
 lim_log = lim_log(1:k,:);
+El = El(1:k,:);
 t = ((1:k)' - k_plug)*dt;
 
 ch = (k_plug+1):k;
@@ -111,4 +118,14 @@ log.soc = L(:,5); log.V = L(:,6); log.Qgen = L(:,7); log.Qact = L(:,8);
 log.Paux = L(:,9); log.phi = L(:,10); log.fpl = L(:,11); log.Tc_hat = L(:,12);
 log.bal = L(:,13); log.lim = lim_log;
 log.Tc_hot = L(:,14); log.Tc_cold = L(:,15);
+log.soc_hat = El(:,1); log.b_hat = P.np*El(:,2); log.r_hat = El(:,3); log.s_soc = El(:,4);
+log.mpc = st.mpc;
+end
+
+function e = est_row(st)
+if isempty(st.est)
+    e = [st.x(3), 0, 1, 0];
+else
+    e = [st.est.E.x([1 3 4])', sqrt(st.est.E.C(1))];
+end
 end

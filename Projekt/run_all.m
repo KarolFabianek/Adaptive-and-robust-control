@@ -1,5 +1,5 @@
 function run_all(opts)
-%RUN_ALL  Uruchamia cały projekt: testy, eksperymenty E01 do E25 i podsumowanie.
+%RUN_ALL  Uruchamia cały projekt: testy, eksperymenty E01 do E28 i podsumowanie.
 %
 if nargin < 1, opts = struct(); end
 if ~isfield(opts, 'quick'), opts.quick = 0; end
@@ -56,8 +56,14 @@ if opts.simulink
         catch err
             warning('run_all:simulink', 'E25 pominięty, Simulink nie uruchomił się: %s', err.message);
         end
+        t = tic;
+        try
+            run_ekf_blocks(); czas('E26, Simulink', t);
+        catch err
+            warning('run_all:simulink', 'Model estymatora E26 pominięty, Simulink nie uruchomił się: %s', err.message);
+        end
     else
-        fprintf(2, 'Simulink nie jest zainstalowany, porównania E09, E22, E24 i E25 pominięte.\n');
+        fprintf(2, 'Simulink nie jest zainstalowany, porównania E09, E22, E24, E25 i E26 pominięte.\n');
     end
 end
 t = tic; exp10_robust_stability();    czas('E10', t);
@@ -74,6 +80,9 @@ t = tic; exp20_climate_normals();     czas('E20', t);
 t = tic; exp21_charging_benchmark();  czas('E21', t);
 t = tic; exp23_charging_pareto();     czas('E23', t);
 t = tic; exp24_regulator_methods();   czas('E24', t);
+t = tic; exp26_state_estimation(2*N);  czas('E26', t);
+t = tic; exp27_mpc_charging();        czas('E27', t);
+t = tic; exp28_robust_anode_limit(4*N); czas('E28', t);
 make_overview();
 make_requirements();
 write_summary(root, ok);
@@ -242,6 +251,29 @@ if isfile(f25)
     end
     fprintf(fid, '\nStarzenie różne od modelu, Dubaj, SOH po 10 latach:\n\n| starzenie | STD-90 | LIFE | LIFE-ADAPT | LIFE-PRO |\n|---:|---:|---:|---:|---:|\n');
     for k = 1:height(A), fprintf(fid, '| %.0f%% | %.1f%% | %.1f%% | %.1f%% | %.1f%% |\n', 100*A.aging_factor(k), A.STD_90(k), A.LIFE(k), A.LIFE_ADAPT(k), A.LIFE_PRO(k)); end
+end
+A = read_result('e26_estimator_accuracy'); Pe = read_result('e26_parameter_errors'); Ns = read_result('e26_nasa_summary');
+fprintf(fid, ['\n## E26. Estymacja SOC\n\nSymulacja: %d losowych przejazdów z błędami czujników i modelu. Pomiary: ogniwo NASA B0005, start z błędem −20 p.p.\n\n' ...
+    '| estymator | RMSE, symulacja: średnia i najgorsza | RMSE, NASA: średnia i najgorsza |\n|---|---:|---:|\n'], Pe.N);
+for k = 1:height(A)
+    j = strcmp(Ns.estimator, A.estimator{k});
+    fprintf(fid, '| %s | %.2f i %.2f p.p. | %.2f i %.2f p.p. |\n', strrep(A.estimator{k}, '_', '-'), A.rmse_mean_pp(k), A.rmse_worst_pp(k), Ns.rmse_mean_pp(j), Ns.rmse_worst_pp(j));
+end
+fprintf(fid, '\nBłąd RMS mnożnika rezystancji: %.1f%%, przesunięcia czujnika prądu: %.2f A.\n', Pe.r_rms_pct, Pe.offset_rms_A);
+f26 = fullfile(root, 'results', 'e26_simulink_blocks.csv');
+if isfile(f26), fprintf(fid, '\nModel Simulink ze standardowych bloków: największa różnica estymaty SOC względem skryptu %.1e p.p.\n', max(readtable(f26).max_dSOC_pp)); end
+M = read_result('e27_mpc_sessions');
+fprintf(fid, ['\n## E27. Sterowanie predykcyjne szybkim ładowaniem (od 20 do 80%% SOC, bez dojazdu)\n\n' ...
+    '| stacja | otoczenie | LIFE: czas, energia, utrata | MPC: czas, energia, utrata |\n|---:|---:|---:|---:|\n']);
+for k = find(strcmp(M.strategy, 'LIFE'))'
+    fprintf(fid, '| %d A | %d °C | %.1f min, %.2f kWh, %.0f ppm | %.1f min, %.2f kWh, %.0f ppm |\n', M.I_station_A(k), M.Ta_C(k), ...
+        M.t_charge_min(k), M.E_thermal_kWh(k), M.dQ_ppm(k), M.t_charge_min(k+1), M.E_thermal_kWh(k+1), M.dQ_ppm(k+1));
+end
+R = read_result('e28_robust_limit');
+fprintf(fid, ['\n## E28. Limit potencjału anody przy nieznanej rezystancji, %d losowych sesji\n\n' ...
+    '| limit | sesje z potencjałem poniżej 0 V | najmniejszy potencjał | średnie litowanie | mediana czasu |\n|---|---:|---:|---:|---:|\n'], height(read_result('e28_cases')));
+for k = 1:height(R)
+    fprintf(fid, '| %s | %.1f%% | %.1f mV | %.0f ppm | %.1f min |\n', strrep(R.limit{k}, '_', '-'), R.share_below_0V_pct(k), R.phi_worst_mV(k), R.plating_mean_ppm(k), R.t_median_min(k));
 end
 R = read_result('requirements_matrix');
 fprintf(fid, ['\n## Macierz wymagań (10 lat)\n\n' ...

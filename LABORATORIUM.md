@@ -2,7 +2,7 @@
 
 Sterowanie ładowaniem i temperaturą baterii pojazdu elektrycznego z ograniczeniem starzenia.
 
-Sześć ćwiczeń w folderze `Projekt/lab/`. Każde ćwiczenie jest skryptem MATLAB podzielonym na sekcje `%%`, uruchamianym sekcja po sekcji skrótem **Ctrl+Enter** (*Run Section*). Na końcu każdego pliku są zadania do samodzielnego wykonania. Wydruki poniżej pochodzą z uruchomienia w MATLAB R2026b z Simulinkiem.
+Siedem ćwiczeń w folderze `Projekt/lab/`. Każde ćwiczenie jest skryptem MATLAB podzielonym na sekcje `%%`, uruchamianym sekcja po sekcji skrótem **Ctrl+Enter** (*Run Section*). Na końcu każdego pliku są zadania do samodzielnego wykonania. Wydruki poniżej pochodzą z uruchomienia w MATLAB R2026b z Simulinkiem.
 
 **Przygotowanie:** w MATLAB-ie ustaw folder bieżący na `Projekt` albo `Projekt/lab`. Skrypty same dodają potrzebne ścieżki.
 
@@ -14,6 +14,7 @@ Sześć ćwiczeń w folderze `Projekt/lab/`. Każde ćwiczenie jest skryptem MAT
 | 4 | `lab4_trwalosc_10_lat.m` | 10 lat eksploatacji, pętla SOH (RLS i PI), wpływ klimatu | **adaptacja z estymacją (RLS), odporność** |
 | 5 | `lab5_simulink.m` | dwa modele Simulink (bloki MATLAB Function i same standardowe bloki), blok Scope, porównanie ze skryptem | implementacja w Simulinku |
 | 6 | `lab6_regulatory.m` | synteza LQI, H∞ i MRAC, wpływ wag, granica odporności, szybkość adaptacji, porównanie siedmiu regulatorów | **sterowanie optymalne, odporne i adaptacyjne** |
+| 7 | `lab7_estymacja_i_mpc.m` | estymacja SOC i rezystancji filtrem Kalmana, odporny i adaptacyjny limit anody, sterowanie predykcyjne | **estymacja stanu, odporność, adaptacja, MPC** |
 
 ## Lab 1. Model obiektu
 
@@ -130,6 +131,29 @@ Niepewność +-90%: gamma_min = 1.077, brak gwarancji
 
 **Wniosek:** waga sterowania wymienia dokładność na spokój napędu. Większa niepewność podnosi γ_min i powyżej 1 gwarancja znika, choć konkretny układ może nadal być stabilny. MRAC wymaga umiarkowanej szybkości adaptacji: zbyt mała nie nadąża za awarią, zbyt duża wywołuje drgania. Na końcu skryptu są trzy pytania.
 
+## Lab 7. Estymacja stanu, odporny limit anody i MPC
+
+**Przebieg:** trzy estymatory SOC przy tych samych błędach czujników, estymata przesunięcia czujnika prądu i rezystancji, strojenie niepewności początkowej, dopuszczalny błąd rezystancji anody, limit nominalny, odporny i adaptacyjny przy rezystancji większej o 30%, porównanie LIFE i MPC na mrozie, wpływ horyzontu i wagi energii.
+
+**Wynik w Command Window (fragment):**
+
+```
+całkowanie prądu  RMSE po 10 min: 14.28 p.p.
+EKF               RMSE po 10 min: 0.64 p.p.
+EKF-AR            RMSE po 10 min: 0.01 p.p.
+Przesunięcie czujnika: 1.98 A (prawda 2.00 A)
+Mnożnik rezystancji: 1.251 (prawda 1.250)
+LIFE      czas 28.2 min, potencjał anody min  -28.4 mV, litowanie 750 ppm
+LIFE-ROB  czas 31.6 min, potencjał anody min   25.2 mV, litowanie 0 ppm
+LIFE-ADR  czas 32.0 min, potencjał anody min   27.1 mV, litowanie 0 ppm
+LIFE  czas 31.7 min, energia 1.73 kWh, utrata 67 ppm
+MPC   czas 32.0 min, energia 1.70 kWh, utrata 62 ppm
+horyzont  2.5 min, waga 0.1: czas 62.5 min, energia 0.74 kWh
+horyzont 15.0 min, waga 0.1: czas 32.0 min, energia 1.70 kWh
+```
+
+**Wniosek:** filtr usuwa błąd początkowy i sam wyznacza błąd czujnika prądu, czego całkowanie prądu nie potrafi. Limit prądu oparty na modelu nominalnym zawodzi przy rezystancji większej o 30%. Zapas na najgorszy przypadek albo adaptacja usuwają litowanie za cenę od 3 do 4 minut na mrozie. MPC potwierdza, że proste reguły LIFE są bliskie optimum. Zbyt krótki horyzont nie widzi zysku z podgrzewania. Na końcu skryptu są trzy zadania.
+
 ## Sprawozdanie
 
 1. Schemat układu sterowania z trzema pętlami i parametry obiektu (wzór: `Projekt/figures/schemat_ukladu.png` i `schemat_modelu.png`).
@@ -137,4 +161,5 @@ Niepewność +-90%: gamma_min = 1.077, brak gwarancji
 3. Lab 3: przebiegi prądu, temperatury rdzenia i potencjału anody przy 0°C, zależność czasu ładowania od zapasu potencjału (Z2).
 4. Lab 4: SOH po 10 latach dla wybranego klimatu, interpretacja przebiegu λ(t) i wpływ błędu czujnika prądu (Z5).
 5. Lab 6: tabela uchybów siedmiu regulatorów, wpływ wagi sterowania i odpowiedzi na trzy pytania.
-6. Wnioski: kiedy adaptacja (GS, RLS) jest konieczna, a kiedy wystarcza regulator o stałych nastawach.
+6. Lab 7: tabela błędów trzech estymatorów, najmniejszy potencjał anody dla trzech limitów i wpływ horyzontu MPC.
+7. Wnioski: kiedy adaptacja (GS, RLS) jest konieczna, a kiedy wystarcza regulator o stałych nastawach.

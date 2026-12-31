@@ -1,9 +1,10 @@
 function make_diagrams()
-%MAKE_DIAGRAMS  Rysunki: struktura układu sterowania i model pakietu.
+%MAKE_DIAGRAMS  Rysunki: układ sterowania, model pakietu i pętla szybkiego ładowania.
 S = plot_style();
 P = bms_params();
 schemat_ukladu(S);
 schemat_modelu(S, P);
+schemat_sesji(S);
 end
 
 %% Struktura układu sterowania
@@ -87,6 +88,35 @@ text(112, 16, 'C_c dT_c/dt = Q_{gen} - G_{cs}(T_c - T_s)', 'FontSize', 12, 'Hori
 text(112, 11, 'C_s dT_s/dt = G_{cs}(T_c - T_s) - G_{amb}(T_s - T_a) - Q_{chl}', 'FontSize', 12, 'HorizontalAlignment', 'center');
 text(112, 6, sprintf('C_c = %.0f kJ/K,  C_s = %.0f kJ/K', P.Cc/1000, P.Cs/1000), 'FontSize', 11, 'HorizontalAlignment', 'center', 'Color', S.grey);
 save_fig(fig, 'schemat_modelu');
+end
+
+%% Pętla szybkiego ładowania z estymatorem, limitem anody i MPC
+function schemat_sesji(S)
+fig = figure('Position', [40 40 1500 700]);
+ax = axes('Position', [0 0 1 1]); hold(ax, 'on'); axis(ax, 'off');
+xlim([0 150]); ylim([0 70]);
+text(75, 66, 'Szybkie ładowanie: estymacja stanu, limit anody i sterowanie predykcyjne', 'FontSize', 19, 'FontWeight', 'bold', ...
+    'Color', S.navy, 'HorizontalAlignment', 'center');
+blok(116, 34, 30, 18, {'Pakiet 96s50p', 'rezystancja nieznana', '0,8 ... 1,3 modelu'}, S.navy);
+blok(116, 8, 30, 14, {'Czujniki', 'I: przesunięcie, wzmocnienie', 'U: szum, próbki odstające'}, S.grey);
+blok(66, 5, 36, 20, {'Filtr Kalmana EKF-AR', 'SOC, V_1, b, r', 'adaptacja wariancji pomiaru', 'waga Hubera'}, S.blue);
+blok(66, 34, 36, 18, {'Limit prądu anody', 'I_{an} = n_p (U_{an} - 15 mV) / R', 'R = (r + 2\sigma_r) (1 + \delta) R_{an}'}, S.green);
+blok(14, 34, 36, 18, {'MPC, co 30 s', 'horyzont 15 min', 'czas, energia, utrata pojemności'}, S.red);
+blok(14, 8, 36, 14, {'Obserwator temperatury', 'T_c z pomiaru T_s'}, S.green);
+strzalka([131 34], [131 22], 'I, U, T_s');
+strzalka([116 15], [102 15], 'I_m, U_m');
+strzalka([84 25], [84 34], 'SOC, r, \sigma_r');
+strzalka([102 43], [116 43], 'I');
+strzalka([50 43], [66 43], 'I_{MPC}');
+strzalka([50 15], [66 15], 'T_c');
+strzalka([32 22], [32 34], 'T_c');
+linia([74 25], [74 29]); linia([74 29], [44 29]); strzalka([44 29], [44 34], '');
+text(59, 30.4, 'estymata stanu', 'FontSize', 10, 'Color', kolor_tekstu, 'HorizontalAlignment', 'center');
+linia([32 52], [32 58]); linia([32 58], [131 58]); strzalka([131 58], [131 52], '');
+text(82, 59.6, 'chłodzenie i grzanie u', 'FontSize', 10, 'Color', kolor_tekstu, 'HorizontalAlignment', 'center');
+linia([140 8], [140 2.5]); linia([140 2.5], [32 2.5]); strzalka([32 2.5], [32 8], '');
+text(116, 3.8, 'T_s, I', 'FontSize', 10, 'Color', kolor_tekstu, 'HorizontalAlignment', 'center');
+save_fig(fig, 'schemat_sesji');
 end
 
 %% Elementy rysunku

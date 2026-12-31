@@ -13,6 +13,7 @@ function [I_pack, lim] = charge_controller(P, cfg, is_dc, soc, soc_target, Tc_ha
 %              phi = U_an(SOC) - I R_an(T, SOH) pozostaje nad zapasem phi_margin.
 %              Limit maleje w niskiej temperaturze, przy wysokim SOC
 %              i wraz ze starzeniem baterii, bo wtedy rośnie R_an.
+%              cfg.delta_an to dopuszczalny błąd R_an w wariancie odpornym (E28).
 %   I_CV       faza stałego napięcia, napięcie ogniwa nie przekracza Vmax
 %
 %   lim zwraca wszystkie limity [A], co pozwala sprawdzić, który jest aktywny.
@@ -50,7 +51,7 @@ end
 [R0, R1, R_an] = cell_resistance(P, Tc_hat, soc, SOH_hat);
 I_an = Inf;
 if cfg.plating
-    I_an = max(0, P.np*(anode_ocp(P, soc) - P.phi_margin)/R_an);
+    I_an = max(0, P.np*(anode_ocp(P, soc) - P.phi_margin)/(R_an*(1 + cfg.delta_an)));
 end
 % Faza stałego napięcia
 a = exp(-dt/P.tau1);

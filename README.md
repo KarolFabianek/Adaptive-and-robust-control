@@ -119,11 +119,45 @@ Te same regulatory działają w modelu Simulink ze standardowych bloków. Temper
 | `btms_bloki` | sesja szybkiego ładowania: pakiet, limit prądu, GS-PI, obserwator, starzenie | 372 | 0 |
 | `btms_regulatory` | siedem regulatorów chłodzenia w próbie z awarią | 274 | 0 |
 | `btms_10_lat` | pętla SOH: starzenie, pomiar, RLS, PI | 232 | 0 |
+| `btms_estymator` | filtr Kalmana EKF-AR: SOC, przesunięcie czujnika prądu, rezystancja | 308 | 0 |
 | `btms_life_simulink` | pierwsza wersja, te same funkcje co w skryptach | 76 | 6 |
+
+**BMS sam ocenia SOC, czujnik prądu i rezystancję.** Filtr Kalmana z adaptacją wariancji pomiaru i wagą Hubera startuje z błędem do 20 p.p., a czujnik prądu ma przesunięcie do 2 A. Po 10 min błąd średniokwadratowy SOC wynosi średnio 0,34 p.p., w klasycznym filtrze 0,70 p.p., a przy całkowaniu prądu 9,0 p.p. (100 losowych przypadków). Na 166 rozładowaniach ogniwa NASA B0005 filtr myli się średnio o 1,7 p.p., a klasyczny o 3,8 p.p.
+
+![Estymacja SOC](Projekt/figures/e26_estymacja_soc.png)
+
+![Estymacja SOC na pomiarach NASA](Projekt/figures/e26_nasa_soc.png)
+
+Ten sam filtr działa w modelu Simulink ze standardowych bloków. Różnica SOC względem skryptu nie przekracza 10⁻¹² p.p.
+
+![Filtr Kalmana z bloków](Projekt/figures/e26_simulink_filtr.png)
+
+**Limit prądu odporny na nieznaną rezystancję.** Gdy rezystancja baterii jest większa o 30%, niż zakłada model, limit nominalny przepuszcza za duży prąd. W 200 losowych sesjach powoduje litowanie w 28,5% przypadków. Zapas na najgorszy przypadek (LIFE-ROB) i limit z rezystancji estymowanej filtrem Kalmana (LIFE-ADR) usuwają litowanie całkowicie. Adaptacja kosztuje średnio 0,6 min ładowania, a zapas na najgorszy przypadek 1,6 min.
+
+![Limit anody](Projekt/figures/e28_limit_anody.png)
+
+![Pętla szybkiego ładowania](Projekt/figures/schemat_sesji.png)
+
+**Proste reguły dorównują sterowaniu predykcyjnemu.** Nieliniowy regulator MPC przewiduje 15 min ładowania i co 30 s dobiera prąd oraz grzanie. Od −20 do 35°C jego czas ładowania różni się od strategii LIFE najwyżej o 0,3 min. MPC daje za to pokrętło między czasem i energią: przy −10°C oszczędza 0,36 kWh za cenę jednej minuty. Zadania kwadratowe rozwiązuje własna funkcja, bez toolboxów.
+
+![Sterowanie predykcyjne](Projekt/figures/e27_mpc.png)
 
 **Dłuższa trwałość obniża koszt.** W Dubaju bateria osiąga 80% pojemności po 4,1 roku z typowym BMS i po 11,6 roku z LIFE-PRO. Koszt jej zużycia spada z 42 do 17 zł na 100 km przy założonej cenie 600 zł/kWh.
 
 ![Trwałość i koszt](Projekt/figures/e13_service_life.png)
+
+## Sprawozdanie
+
+[Sprawozdanie z projektu (PDF)](Sprawozdanie/SPRAWOZDANIE_BTMS.pdf) opisuje w jednym dokumencie cel, model, układ sterowania, wyniki, walidację i wnioski. Wersja do edycji: [DOCX](Sprawozdanie/SPRAWOZDANIE_BTMS.docx).
+
+## Wersja 31.12.2026
+
+- Filtr Kalmana EKF-AR: estymacja SOC, przesunięcia czujnika prądu i rezystancji, sprawdzona w 100 losowych przypadkach i na pomiarach NASA (E26).
+- Nieliniowe sterowanie predykcyjne szybkim ładowaniem z własnym solverem programowania kwadratowego (E27).
+- Odporny i adaptacyjny limit potencjału anody: strategie LIFE-ROB, LIFE-ADR i MPC-ADR (E28).
+- Czwarty model Simulink ze standardowych bloków: `btms_estymator`.
+- Zakładka „Estymacja” i nowe strategie w BTMS Studio, laboratorium 7, testy T35 do T40, razem 40.
+- Sprawozdanie z projektu w PDF i DOCX.
 
 ## Wersja 28.12.2026
 
@@ -142,19 +176,22 @@ W Windows wystarczy dwukrotnie kliknąć `Projekt/URUCHOM.bat`. Otwiera MATLAB i
 ```matlab
 cd Projekt
 bms_setup      % ścieżki projektu, raz po starcie MATLAB-a
-przewodnik     % cały projekt krok po kroku, z wyjaśnieniami, około 10 min
+przewodnik     % cały projekt krok po kroku, z wyjaśnieniami, około 12 min
 start_here     % menu pojedynczych eksperymentów
 panel          % BTMS Studio, interaktywna aplikacja (dodatek)
-run_all        % testy i wszystkie eksperymenty, około 100 min
+run_all        % testy i wszystkie eksperymenty, około 2 h
 open_model btms_bloki                           % model Simulink ze standardowych bloków
 open_model btms_regulatory                      % porównanie regulatorów, standardowe bloki
 open_model btms_10_lat                          % pętla SOH przez 10 lat, standardowe bloki
+open_model btms_estymator                       % filtr Kalmana EKF-AR, standardowe bloki
 open_model btms_life_simulink                   % model Simulink z blokami MATLAB Function
 ```
 
-**BTMS Studio** (`panel`) to dodatkowa aplikacja z dziewięcioma zakładkami: przegląd wymagań i testy, szybkie ładowanie z cyfrowym bliźniakiem pakietu i odtwarzaniem sesji, doba użytkowania, 10 lat z pętlą SOH, projekt regulatora GS z suwakiem punktu pracy, porównanie metod sterowania, mapa bezpiecznego prądu anody, uruchamianie modeli Simulink z porównaniem ze skryptem i galeria wszystkich wykresów.
+**BTMS Studio** (`panel`) to dodatkowa aplikacja z dziesięcioma zakładkami: przegląd wymagań i testy, szybkie ładowanie z cyfrowym bliźniakiem pakietu i odtwarzaniem sesji, doba użytkowania, 10 lat z pętlą SOH, projekt regulatora GS z suwakiem punktu pracy, porównanie metod sterowania, estymacja SOC przy błędach czujników, mapa bezpiecznego prądu anody, uruchamianie modeli Simulink z porównaniem ze skryptem i galeria wszystkich wykresów.
 
 ![BTMS Studio](Projekt/figures/panel.png)
+
+![Zakładka Estymacja](Projekt/figures/panel_estymacja.png)
 
 ![Zakładka Simulink](Projekt/figures/panel_simulink.png)
 
@@ -174,9 +211,10 @@ open_model btms_life_simulink                   % model Simulink z blokami MATLA
 | E10 | stabilność odporna, wspólna funkcja Lapunowa | E21 | szybkie ładowanie na tle samochodów seryjnych |
 | E11 | ochrona baterii na postoju | E22 | model Simulink ze standardowych bloków |
 | E24 | regulatory LQI, H∞, SMC i MRAC na tle PI i GS | E23 | front Pareto parametrów szybkiego ładowania |
-| E25 | pętla SOH przez 10 lat w Simulinku ze standardowych bloków | | |
+| E25 | pętla SOH przez 10 lat w Simulinku ze standardowych bloków | E26 | estymacja SOC filtrem Kalmana, symulacja i dane NASA |
+| E27 | sterowanie predykcyjne szybkim ładowaniem | E28 | odporny i adaptacyjny limit potencjału anody |
 
-Wszystkie liczby: [PODSUMOWANIE.md](Projekt/results/PODSUMOWANIE.md). Równania i metodyka: [DOKUMENTACJA.md](Projekt/docs/DOKUMENTACJA.md). Ćwiczenia: [LABORATORIUM.md](LABORATORIUM.md). Wykład: [PDF](Prezentacja/BTMS_WYKLAD_FABIANEK_FORTUNA.pdf), [PPTX](Prezentacja/BTMS_WYKLAD_FABIANEK_FORTUNA.pptx).
+Wszystkie liczby: [PODSUMOWANIE.md](Projekt/results/PODSUMOWANIE.md). Równania i metodyka: [DOKUMENTACJA.md](Projekt/docs/DOKUMENTACJA.md). Sprawozdanie: [PDF](Sprawozdanie/SPRAWOZDANIE_BTMS.pdf). Ćwiczenia: [LABORATORIUM.md](LABORATORIUM.md). Wykład: [PDF](Prezentacja/BTMS_WYKLAD_FABIANEK_FORTUNA.pdf), [PPTX](Prezentacja/BTMS_WYKLAD_FABIANEK_FORTUNA.pptx).
 
 ## Zakres ważności
 

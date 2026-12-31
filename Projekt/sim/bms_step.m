@@ -9,7 +9,8 @@ function [st, rec, S] = bms_step(P, Pc, cfg, st, seg, Ta, dt)
 %           guard_on (histereza chłodzenia na postoju), SOH (rzeczywiste),
 %           SOH_hat (estymata używana przez regulator), charging (trwa
 %           ładowanie AC), P_aux (moc układu termicznego z poprzedniego
-%           kroku, w jeździe pobierana z baterii)
+%           kroku, w jeździe pobierana z baterii), est (estymator SOC
+%           z modelem czujników, [] gdy regulator zna SOC), mpc (pamięć MPC)
 %     seg   tryb pracy: seg.mode = 1 jazda, 2 ładowanie DC, 3 postój
 %           z ładowarką, 4 postój bez ładowarki. Pola P_drive [W],
 %           soc_target, charge_en (zgoda na ładowanie AC) i precond
@@ -25,6 +26,10 @@ I = 0; u = 0; P_extra = 0;
 T_heat = -Inf;
 Tref = 99;
 run_thermal = false;
+soc_c = soc; V1_c = x(4); r_c = 1; r_sd = 0;
+if ~isempty(st.est)
+    soc_c = st.est.E.x(1); V1_c = st.est.E.x(2); r_c = st.est.E.x(4); r_sd = sqrt(st.est.E.C(4, 4));
+end
 
 switch seg.mode
     case 1  % jazda
@@ -38,15 +43,27 @@ switch seg.mode
             end
         end
     case 2  % szybkie ładowanie DC
-        I = charge_controller(Pc, cfg, true, soc, seg.soc_target, st.Tc_hat, x(4), st.SOH_hat, dt);
-        run_thermal = true;
+        Pl = Pc;
+        if cfg.adapt_R      % rezystancja z estymatora zamiast z modelu
+            Pl.R0_ref = r_c*Pc.R0_ref; Pl.R1_ref = r_c*Pc.R1_ref;
+            Pl.R_an_ref = (r_c + 2*r_sd)*Pc.R_an_ref;   % górna granica przedziału ufności
+        end
+        I = charge_controller(Pl, cfg, true, soc_c, seg.soc_target, st.Tc_hat, V1_c, st.SOH_hat, dt);
+        run_thermal = ~cfg.mpc;
+        if cfg.mpc
+            Pl.R_an_ref = (1 + cfg.delta_an)*Pl.R_an_ref;
+            [I_mpc, u, st.mpc] = mpc_charging(Pl, cfg, st.mpc, [st.Tc_hat; x(2); soc_c; V1_c], seg.soc_target, st.SOH_hat, Ta, dt);
+            % Gdy MPC wybiera prąd na granicy, prąd podąża za bieżącym limitem LIFE
+            if st.mpc.fresh, st.mpc.ride = I_mpc > 0.97*I; end
+            if ~st.mpc.ride, I = min(I, I_mpc); end
+        end
         Tref = P.Tref_charge;
         if cfg.precond
             T_heat = P.T_precond;
         end
     case 3  % postój z wtyczką (dom): ładowanie AC + ochrona termiczna
         if seg.charge_en
-            I = charge_controller(Pc, cfg, false, soc, seg.soc_target, st.Tc_hat, x(4), st.SOH_hat, dt);
+            I = charge_controller(Pc, cfg, false, soc_c, seg.soc_target, st.Tc_hat, V1_c, st.SOH_hat, dt);
         end
         if cfg.park_guard
             if st.guard_on
@@ -76,8 +93,8 @@ switch seg.mode
 end
 
 % Straty cieplne estymowane przez regulator (stan ustalony, R0 + R1)
-[R0c, R1c] = cell_resistance(Pc, st.Tc_hat, soc, st.SOH_hat);
-Qgen_hat = P.ns*P.np*(I/P.np)^2*(R0c + R1c);
+[R0c, R1c] = cell_resistance(Pc, st.Tc_hat, soc_c, st.SOH_hat);
+Qgen_hat = P.ns*P.np*(I/P.np)^2*(R0c + R1c)*r_c;
 
 if run_thermal
     if cfg.cool_mode == 1 && seg.mode == 2
@@ -92,6 +109,9 @@ end
 [x_next, y] = pack_step(P, x, I, u, Ta, dt, st.SOH);
 st.Tc_hat = core_observer(Pc, st.Tc_hat, x_next(2), Qgen_hat, dt);
 Tm = 0.5*(x(1) + x_next(1));
+if ~isempty(st.est)
+    st.est = sensor_step(Pc, st.est, y(6), y(1), st.Tc_hat, st.SOH_hat, dt);
+end
 if P.n_mod > 1
     dir = 1;
     if P.flow_rev_s > 0

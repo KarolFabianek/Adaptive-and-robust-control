@@ -8,14 +8,15 @@ function varargout = panel()
 %     10 lat             eksploatacja, pętla SOH, klimat z sinusoidy albo z norm
 %     Regulator GS       pętla chłodzenia: moduł L(jw) i odpowiedź na zakłócenie
 %     Metody sterowania  PI, GS, LQI, H∞, SMC i MRAC w próbie stanowiskowej
+%     Estymacja          SOC z filtru Kalmana przy błędach czujników i rezystancji
 %     Anoda              mapa bezpiecznego prądu ładowania
-%     Simulink           uruchamianie trzech modeli z bloczków i porównanie ze skryptem
+%     Simulink           uruchamianie czterech modeli z bloczków i porównanie ze skryptem
 %     Wyniki             wykresy wszystkich eksperymentów
 bms_setup();
 P = bms_params();
 S = plot_style();
 root = fileparts(mfilename('fullpath'));
-keys = {'CC','PI','GS','GS_SAFE','STD_100','STD_90','LIFE','LIFE_ADAPT','LIFE_PRO'};
+keys = {'CC','PI','GS','GS_SAFE','STD_100','STD_90','LIFE','LIFE_ADAPT','LIFE_PRO','LIFE_ROB','LIFE_ADR','MPC','MPC_ADR'};
 long = keys(5:9);
 clim = {'opole','madryt','dubaj'};
 light = [0.95 0.97 0.99];
@@ -32,6 +33,7 @@ app.day = tab_day();
 app.life = tab_life();
 app.gs = tab_gs();
 app.reg = tab_regulators();
+app.est = tab_estimation();
 app.anode = tab_anode();
 app.simulink = tab_simulink();
 app.gallery = tab_gallery();
@@ -79,13 +81,13 @@ if nargout > 0, varargout = {app}; end
         tp = uipanel(gl, 'Title', 'Weryfikacja', 'FontWeight', 'bold', 'BackgroundColor', 'w');
         tp.Layout.Row = 2; tp.Layout.Column = 2;
         tg = uigridlayout(tp, [3 1], 'RowHeight', {'fit', '1x', 40}, 'BackgroundColor', 'w');
-        uilabel(tg, 'Text', ['Przycisk „Uruchom testy” wykonuje 34 testy poprawności: bilans energii i ładunku, ' ...
-            'zbieżność, fazę CV, obserwator, kalibrację starzenia, metodę wieloskalową, regulatory LQI, H∞ i MRAC oraz modele Simulink.'], 'WordWrap', 'on');
+        uilabel(tg, 'Text', ['Przycisk „Uruchom testy” wykonuje 40 testów poprawności: bilans energii i ładunku, ' ...
+            'zbieżność, fazę CV, obserwator, kalibrację starzenia, metodę wieloskalową, regulatory LQI, H∞ i MRAC, filtr Kalmana, MPC oraz modele Simulink.'], 'WordWrap', 'on');
         t.log = uitextarea(tg, 'Editable', 'off', 'FontName', 'Consolas', 'FontSize', 11, ...
             'Value', {'Wynik testów pojawi się tutaj.'});
         action_button(tg, 'Uruchom testy', @run_tests_cb, S.navy);
         function run_tests_cb(~, ~)
-            d = uiprogressdlg(app.fig, 'Title', 'Testy', 'Message', '34 testy, około 40 s', 'Indeterminate', 'on');
+            d = uiprogressdlg(app.fig, 'Title', 'Testy', 'Message', '40 testów, około minuty', 'Indeterminate', 'on');
             [txt, ok] = evalc('run_tests()');
             close(d);
             lines = strtrim(splitlines(txt));
@@ -135,6 +137,7 @@ if nargout > 0, varargout = {app}; end
         t.s1 = numeric_field(side, 'SOC docelowy [%]', 80, [30 100]);
         t.drive = dropdown_field(side, 'Dojazd do ładowarki', {'15 min autostradą', 'bez dojazdu'}, {900, 0}, 900);
         t.nmod = dropdown_field(side, 'Pakiet', {'model skupiony', '4 moduły, stały przepływ', '4 moduły, rewersja co 120 s'}, {0, 1, 2}, 0);
+        t.real = dropdown_field(side, 'Rzeczywista bateria', {'jak w modelu, stan znany', 'rezystancja +30%, SOC z EKF-AR'}, {1, 1.3}, 1);
         t.button = compute_button(side, @simulate_tab);
         kp = uigridlayout(main, [1 5], 'Padding', 0, 'ColumnSpacing', 8);
         kp.Layout.Column = [1 3];
@@ -170,16 +173,21 @@ if nargout > 0, varargout = {app}; end
         function simulate_tab(~, ~)
             if nothing_selected(t.list), return, end
             play(false);
-            arrayfun(@(a) cla(a), t.ax); D = {};
+            clear_axes(t.ax); D = {};
             Q = P;
             if t.nmod.Value > 0, Q.n_mod = 4; Q.flow_rev_s = 120*(t.nmod.Value == 2); end
             o = struct('Ta', t.Ta.Value, 'soc_plug', t.s0.Value/100, 'soc_target', max(t.s1.Value, t.s0.Value + 5)/100, ...
                 'drive_s', t.drive.Value);
+            Qt = Q;                         % pakiet rzeczywisty, Q to model w sterowniku
+            if t.real.Value > 1
+                for f = {'R0_ref', 'R1_ref', 'R_an_ref'}, Qt.(f{1}) = t.real.Value*Q.(f{1}); end
+                o.sensor = struct('off_I', 1, 'e_soc', -0.03);
+            end
             t.logs = {}; t.names = {}; t.res = {};
             w = uiprogressdlg(app.fig, 'Title', 'Symulacja sesji', 'Indeterminate', 'on');
             for s = t.list.Value
                 w.Message = S.label(s{1});
-                [r, L] = simulate_session(Q, strategy_config(Q, s{1}), o);
+                [r, L] = simulate_session(Qt, strategy_config(Q, s{1}), o, Q);
                 plot_strategy(t.ax(1), L.t/60, L.I, s{1}); plot_strategy(t.ax(2), L.t/60, L.Tc, s{1});
                 plot_strategy(t.ax(3), L.t/60, 1000*L.phi, s{1}); plot_strategy(t.ax(4), L.t/60, 100*L.soc, s{1});
                 if Q.n_mod > 1
@@ -248,7 +256,7 @@ if nargout > 0, varargout = {app}; end
         simulate_tab();
         function simulate_tab(~, ~)
             if nothing_selected(t.list), return, end
-            arrayfun(@(a) cla(a), t.ax);
+            clear_axes(t.ax);
             C = climate_profile(t.cl.Value, t.src.Value); doy = (round(t.m.Value) - 0.5)*365/12;
             for s = t.list.Value
                 cfg = strategy_config(P, s{1});
@@ -285,7 +293,7 @@ if nargout > 0, varargout = {app}; end
             'HorizontalAlignment', 'center', 'FontSize', 14, 'Color', S.grey);
         function simulate_tab(~, ~)
             if nothing_selected(t.list), return, end
-            arrayfun(@(a) cla(a), t.ax); D = {};
+            clear_axes(t.ax); D = {};
             Q = P; Q.km_per_day = t.km.Value; Q.dc_per_month = round(t.dc.Value);
             C = climate_profile(t.cl.Value, t.src.Value);
             w = uiprogressdlg(app.fig, 'Title', 'Symulacja eksploatacji', 'Indeterminate', 'on');
@@ -387,7 +395,7 @@ if nargout > 0, varargout = {app}; end
         simulate_tab();
         function simulate_tab(~, ~)
             if nothing_selected(t.list), return, end
-            arrayfun(@(a) cla(a), t.ax); Z = {};
+            clear_axes(t.ax); Z = {};
             D = design_regulators(P, struct('gam', 0.025*t.gam.Value));
             sc = bench_scenario(t.eff.Value/100); m = sc.t/60; g = t.pack.Value;
             for s = t.list.Value
@@ -404,6 +412,46 @@ if nargout > 0, varargout = {app}; end
             set(t.ax([1 3 4]), 'XLim', [0 180], 'XTick', 0:20:180); t.ax(2).XLim = [118 150]; t.ax(3).YLim = [0 1.02];
             legend(t.ax(1), 'Location', 'northeast'); legend(t.ax(4), 'Location', 'southwest');
             t.tab.Data = Z;
+        end
+    end
+
+%% Zakładka: Estymacja
+    function t = tab_estimation()
+        [side, main] = tab_frame('Estymacja');
+        side.RowHeight = [repmat({20, 26}, 1, 6), {'1x', 8, 8, 46}];
+        main.RowHeight = {'1x', '1x', 116}; main.ColumnWidth = {'1x', '1x'};
+        t.r = numeric_field(side, 'Rzeczywista rezystancja [% modelu]', 125, [70 150]);
+        t.e = numeric_field(side, 'Błąd początkowy SOC [p.p.]', -15, [-30 30]);
+        t.b = numeric_field(side, 'Przesunięcie czujnika prądu [A]', 2, [-5 5]);
+        t.g = numeric_field(side, 'Błąd wzmocnienia czujnika prądu [%]', 0.5, [-3 3]);
+        t.v = numeric_field(side, 'Przesunięcie pomiaru napięcia [mV]', 0, [-20 20]);
+        t.Ta = numeric_field(side, 'Temperatura otoczenia [°C]', 20, [-20 45]);
+        uilabel(side, 'Text', ['Przejazd 45 min, postój 10 min i ładowanie DC. Filtr EKF-AR szacuje SOC, przesunięcie czujnika prądu ' ...
+            'i rezystancję. Adaptuje wariancję pomiaru i tłumi próbki odstające (1%). Zwykły EKF zna tylko SOC i napięcie V1.'], ...
+            'WordWrap', 'on', 'VerticalAlignment', 'top', 'FontColor', S.grey);
+        t.ax = four_axes(main, {'SOC [%]', 'Błąd SOC [p.p.]', 'Mnożnik rezystancji', 'Przesunięcie czujnika prądu [A]'}, 'Czas [min]');
+        t.tab = uitable(main, 'ColumnName', {'Estymator', 'RMSE po 10 min [p.p.]', 'Największy błąd po 10 min [p.p.]', 'Błąd na końcu [p.p.]'}, 'RowName', {});
+        t.tab.Layout.Row = 3; t.tab.Layout.Column = [1 2]; center_table(t.tab);
+        t.button = compute_button(side, @simulate_tab);
+        simulate_tab();
+        function simulate_tab(~, ~)
+            nm = {'całkowanie prądu', 'EKF', 'EKF-AR'}; cl = {S.grey, S.orange, S.blue}; D = cell(3, 4);
+            L = simulate_estimation(P, struct('Ta', t.Ta.Value, 'r_scale', t.r.Value/100, 'sensor', struct('e_soc', t.e.Value/100, ...
+                'off_I', t.b.Value, 'gain_I', t.g.Value/100, 'off_V', t.v.Value/1000, 'p_out', 0.01)));
+            m = L.t/60; w = L.t > 600; e = 100*(L.soc_hat - L.soc);
+            clear_axes(t.ax);
+            fill(t.ax(2), [m; flipud(m)], 200*[L.sd; -flipud(L.sd)], S.blue, 'FaceAlpha', 0.15, 'EdgeColor', 'none', 'DisplayName', '±2σ filtru EKF-AR');
+            for j = 1:3
+                plot(t.ax(1), m, 100*L.soc_hat(:, j), 'Color', cl{j}, 'LineWidth', 1.8, 'DisplayName', nm{j});
+                plot(t.ax(2), m, e(:, j), 'Color', cl{j}, 'LineWidth', 1.8, 'DisplayName', nm{j});
+                D(j, :) = {nm{j}, num_pl(rms(e(w, j)), 2), num_pl(max(abs(e(w, j))), 2), num_pl(e(end, j), 2)};
+            end
+            plot(t.ax(1), m, 100*L.soc, 'k--', 'LineWidth', 1.4, 'DisplayName', 'prawda'); legend(t.ax(1), 'Location', 'southwest');
+            t.ax(2).YLim = [-5 5]; legend(t.ax(2), 'Location', 'southwest');
+            plot(t.ax(3), m, L.r, 'Color', S.blue, 'LineWidth', 1.8); yline(t.ax(3), t.r.Value/100, 'k--');
+            plot(t.ax(4), m, L.b, 'Color', S.blue, 'LineWidth', 1.8); yline(t.ax(4), t.b.Value, 'k--');
+            t.ax(3).YLim = [min(0.6, t.r.Value/100 - 0.1), max(1.6, t.r.Value/100 + 0.1)]; t.ax(4).YLim = t.b.Value + [-3 3];
+            set(t.ax, 'XLim', [0 m(end)]); t.tab.Data = D;
         end
     end
 
@@ -476,17 +524,19 @@ if nargout > 0, varargout = {app}; end
         [side, main] = tab_frame('Simulink');
         side.RowHeight = [repmat({20, 26}, 1, 6), {'1x', 40, 8, 46}];
         main.RowHeight = {'1.25x', '1x', 150}; main.ColumnWidth = {'1x', '1x'};
-        md = {'btms_bloki', 'btms_regulatory', 'btms_10_lat'}; t.name = md;
-        par = struct('keys', {{'LIFE', 'GS_SAFE', 'GS', 'PI', 'STD_90', 'STD_100'}, S.reg.keys, {'LIFE_PRO', 'LIFE_ADAPT', 'LIFE', 'STD_90', 'STD_100'}}, ...
-            'names', {{'LIFE', 'GS-SAFE', 'GS', 'PI', 'STD-90', 'STD-100'}, S.reg.short, {'LIFE-PRO', 'LIFE-ADAPT', 'LIFE', 'STD-90', 'STD-100'}}, ...
-            'tx', {{'Temperatura otoczenia [°C]', 'Dojazd do ładowarki [min]'}, {'Sprawność chłodzenia po awarii [%]', 'Stała czasowa napędu [s]'}, {'Rzeczywiste starzenie [% modelu]', 'Błąd czujnika prądu [%]'}}, ...
-            'lim', {[-10 40; 0 30], [10 100; 1 60], [50 150; -5 5]}, 'val', {[0 15], [60 15], [100 0]}, ...
+        md = {'btms_bloki', 'btms_regulatory', 'btms_10_lat', 'btms_estymator'}; t.name = md;
+        par = struct('keys', {{'LIFE', 'GS_SAFE', 'GS', 'PI', 'STD_90', 'STD_100'}, S.reg.keys, {'LIFE_PRO', 'LIFE_ADAPT', 'LIFE', 'STD_90', 'STD_100'}, {-0.15, -0.05, 0, 0.10}}, ...
+            'names', {{'LIFE', 'GS-SAFE', 'GS', 'PI', 'STD-90', 'STD-100'}, S.reg.short, {'LIFE-PRO', 'LIFE-ADAPT', 'LIFE', 'STD-90', 'STD-100'}, {'−15 p.p.', '−5 p.p.', 'bez błędu', '+10 p.p.'}}, ...
+            'lab', {'Strategia', 'Regulator', 'Strategia', 'Błąd początkowy SOC'}, ...
+            'tx', {{'Temperatura otoczenia [°C]', 'Dojazd do ładowarki [min]'}, {'Sprawność chłodzenia po awarii [%]', 'Stała czasowa napędu [s]'}, {'Rzeczywiste starzenie [% modelu]', 'Błąd czujnika prądu [%]'}, {'Rzeczywista rezystancja [% modelu]', 'Przesunięcie czujnika prądu [A]'}}, ...
+            'lim', {[-10 40; 0 30], [10 100; 1 60], [50 150; -5 5], [70 150; -5 5]}, 'val', {[0 15], [60 15], [100 0], [125 2]}, ...
             'pic', {{'e22_simulink_bloki', 'e22_simulink_pakiet', 'e22_simulink_regulator', 'e22_simulink_starzenie'}, ...
                 {'e24_simulink_bloki', 'e24_simulink_mrac', 'e24_simulink_lqi'}, ...
-                {'e25_simulink_bloki', 'e25_simulink_rls', 'e25_simulink_pi', 'e25_simulink_starzenie'}}, ...
+                {'e25_simulink_bloki', 'e25_simulink_rls', 'e25_simulink_pi', 'e25_simulink_starzenie'}, ...
+                {'e26_simulink_bloki', 'e26_simulink_filtr', 'e26_simulink_wzmocnienie', 'e26_simulink_predykcja'}}, ...
             'pn', {{'cały model', 'pakiet 96s50p', 'regulator GS-PI', 'starzenie w sesji'}, {'cały model', 'regulator MRAC', 'regulator LQI i H∞'}, ...
-                {'cały model', 'estymator RLS', 'regulator PI poziomu ochrony', 'starzenie'}});
-        t.model = dropdown_field(side, 'Model z bloczków', {'Sesja szybkiego ładowania', 'Regulatory chłodzenia', 'Pętla SOH, 10 lat'}, {1, 2, 3}, 1);
+                {'cały model', 'estymator RLS', 'regulator PI poziomu ochrony', 'starzenie'}, {'cały model', 'filtr Kalmana EKF-AR', 'wzmocnienie i waga Hubera', 'predykcja'}});
+        t.model = dropdown_field(side, 'Model z bloczków', {'Sesja szybkiego ładowania', 'Regulatory chłodzenia', 'Pętla SOH, 10 lat', 'Estymator SOC (filtr Kalmana)'}, {1, 2, 3, 4}, 1);
         t.st = dropdown_field(side, 'Strategia', par(1).names, par(1).keys, 'LIFE');
         ls = findobj(side, 'Text', 'Strategia');
         t.cl = dropdown_field(side, 'Klimat (tylko pętla SOH)', {'Opole', 'Madryt', 'Dubaj'}, clim, 'dubaj');
@@ -503,20 +553,21 @@ if nargout > 0, varargout = {app}; end
         t.tab = uitable(main, 'ColumnName', {'Wielkość', 'Simulink', 'Skrypt MATLAB'}, 'RowName', {});
         t.tab.Layout.Row = 3; t.tab.Layout.Column = [1 2]; center_table(t.tab);
         t.model.ValueChangedFcn = @(~, ~) choose_model(); t.pic.ValueChangedFcn = @(~, ~) show_picture();
-        choose_model();
+        ekf_log = []; choose_model();
         function choose_model()
             q = par(t.model.Value);
             set(t.st, 'Items', q.names, 'ItemsData', q.keys, 'Value', q.keys{1});
-            ls.Text = 'Strategia'; if t.model.Value == 2, t.st.Value = 'MRAC'; ls.Text = 'Regulator'; end
+            ls.Text = q.lab; if t.model.Value == 2, t.st.Value = 'MRAC'; end
             l1.Text = q.tx{1}; l2.Text = q.tx{2};
             set_spinner(t.p1, q.lim(1, :), q.val(1)); set_spinner(t.p2, q.lim(2, :), q.val(2));
             t.cl.Enable = matlab.lang.OnOffSwitchState(t.model.Value == 3);
             set(t.pic, 'Items', q.pn, 'ItemsData', q.pic, 'Value', q.pic{1}); show_picture();
             tx = {'Sesja od 20 do 80% SOC: pakiet, limit prądu, GS-PI, obserwator i starzenie. Czas ciągły, ode45.', ...
                 'Skoki strat, zmiana Tref i awaria chłodzenia w 120. minucie. Czas ciągły, ode45.', ...
-                'Starzenie, pomiar pojemności, estymator RLS i regulator PI. Krok 1 miesiąc.'};
+                'Starzenie, pomiar pojemności, estymator RLS i regulator PI. Krok 1 miesiąc.', ...
+                'Jazda, postój i ładowanie DC. Ogniwo, czujniki i filtr EKF-AR z 4 stanami. Krok 1 s.'};
             t.info.Text = ['Model ' md{t.model.Value} '. ' tx{t.model.Value} ' Tylko standardowe bloki, bez MATLAB Function. Pierwsze uruchomienie trwa dłużej, bo Simulink kompiluje model.'];
-            arrayfun(@(a) cla(a), t.ax); arrayfun(@(a) legend(a, 'off'), t.ax); title(t.ax, ''); t.tab.Data = {};
+            clear_axes(t.ax); arrayfun(@(a) legend(a, 'off'), t.ax); title(t.ax, ''); t.tab.Data = {};
         end
         function set_spinner(h, lim, v)
             h.Limits = [-inf inf]; h.Value = v; h.Limits = lim;
@@ -535,6 +586,7 @@ if nargout > 0, varargout = {app}; end
                 case 1, btms_blocks_params(a, s, 1, 60*b);
                 case 2, sb = bench_blocks_params(s, a/100); sb.tau = b; assignin('base', 'sb', sb);
                 case 3, soh_blocks_params(s, t.cl.Value, a/100, b/100);
+                case 4, [~, ekf_log] = ekf_blocks_params(a/100, b, s);
             end
         end
         function open_model(~, ~)
@@ -553,11 +605,12 @@ if nargout > 0, varargout = {app}; end
             try
                 set_parameters(); load_system(fullfile(root, 'simulink', [md{t.model.Value} '.slx']));
                 so = sim(md{t.model.Value});
-                arrayfun(@(a) cla(a), t.ax);
+                clear_axes(t.ax);
                 switch t.model.Value
                     case 1, show_session(so);
                     case 2, show_bench(so);
                     case 3, show_years(so);
+                    case 4, show_filter(so);
                 end
             catch err
                 uialert(app.fig, err.message, 'Simulink');
@@ -579,7 +632,7 @@ if nargout > 0, varargout = {app}; end
             x = (so.log_t - dr)/60; ch = x >= 0;
             pair(t.ax(1), x, so.log_Tc, L.t/60, L.Tc, S.col(s), 'Tc'); pair(t.ax(2), x, so.log_I, L.t/60, L.I, S.col(s), 'prąd');
             axis_text(1, 'Czas od podłączenia [min]', 'Tc [°C]', 'Temperatura rdzenia', 'southeast');
-            axis_text(2, 'Czas od podłączenia [min]', 'Prąd [A]', 'Prąd pakietu', 'southeast'); t.ax(2).YLim(2) = 330;
+            axis_text(2, 'Czas od podłączenia [min]', 'Prąd [A]', 'Prąd pakietu', 'southeast'); t.ax(2).YLim = [min([L.I(:); 0]) - 20, 330];
             t.tab.Data = compare({'Czas ładowania [min]', 'Tc,max [°C]', 'Najmniejszy potencjał anody [mV]', 'Utrata pojemności w sesji [ppm]'}, ...
                 [x(end), max(so.log_Tc(ch)), 1000*min(so.log_phi(ch & so.log_I > 1)), so.log_dQ(end)], [q.t_charge_min, q.Tc_max, q.phi_min_mV, q.dQ_ppm], 2);
         end
@@ -598,13 +651,23 @@ if nargout > 0, varargout = {app}; end
             s = t.st.Value; Q = P; Q.k_cal = P.k_cal*t.p1.Value/100; Q.k_cyc = P.k_cyc*t.p1.Value/100;
             L = simulate_lifetime(Q, s, t.cl.Value, struct('gain_bias', t.p2.Value/100));
             pair(t.ax(1), so.log_t, 100*so.log_SOH, L.t_years, 100*L.SOH, S.col(s), 'SOH'); limit_line(t.ax(1), 80);
-            axis_text(1, 'Lata', 'SOH [%]', 'Stan zdrowia baterii', 'southwest'); t.ax(1).YLim(1) = min(78, 100*min(L.SOH) - 1);
+            axis_text(1, 'Lata', 'SOH [%]', 'Stan zdrowia baterii', 'southwest'); t.ax(1).YLim = [min(78, 100*min(L.SOH) - 1), 100];
             if endsWith(s, {'ADAPT', 'PRO'}), pair(t.ax(2), so.log_t, so.log_lambda, L.t_years, L.lambda, S.col(s), 'λ'); axis_text(2, 'Lata', 'λ', 'Poziom ochrony', 'best'); t.ax(2).YLim = [-0.03 1.05];
             else, pair(t.ax(2), so.log_t, so.log_E, L.t_years, L.E_TM_kWh, S.col(s), 'energia'); axis_text(2, 'Lata', 'kWh na miesiąc', 'Energia układu termicznego', 'best');
             end
             ty = @(v) nnz(v >= P.SOH_EOL)/12;
             t.tab.Data = compare({'SOH po 10 latach [%]', 'Lata z SOH co najmniej 80%', 'Tc,max w pracy [°C]', 'Energia układu termicznego [kWh/rok]'}, ...
                 [100*so.log_SOH(end), ty(so.log_SOH), max(so.log_Tmax), sum(so.log_E)/10], [100*L.SOH(end), ty(L.SOH), max(L.Tc_max_active), sum(L.E_TM_kWh)/10], 2);
+        end
+        function show_filter(so)
+            L = ekf_log; n = numel(L.t); m = L.t/60; w = L.t > 600; f = @(x) reshape(x(1:n), [], 1);
+            e = 100*(f(so.log_SOC_hat) - f(so.log_SOC)); c = 100*(L.soc_hat(:, 3) - L.soc);
+            pair(t.ax(1), m, e, m, c, S.blue, 'błąd SOC'); pair(t.ax(2), m, f(so.log_r_hat), m, L.r, S.blue, 'r');
+            yline(t.ax(2), t.p1.Value/100, ':', 'LineWidth', 1.6, 'DisplayName', 'wartość rzeczywista');
+            axis_text(1, 'Czas [min]', 'Błąd SOC [p.p.]', 'Błąd estymaty SOC', 'southeast'); axis_text(2, 'Czas [min]', 'Mnożnik rezystancji', 'Estymata rezystancji', 'southeast');
+            t.ax(1).YLim = [-6 6]; t.ax(2).YLim = [min(0.8, t.p1.Value/100 - 0.1), max(1.4, t.p1.Value/100 + 0.1)]; t.ax(1).XLim = [0 m(end)]; t.ax(2).XLim = [0 m(end)];
+            t.tab.Data = compare({'RMSE SOC po 10 min [p.p.]', 'Błąd SOC na końcu [p.p.]', 'Mnożnik rezystancji na końcu', 'Przesunięcie czujnika prądu na końcu [A]'}, ...
+                [rms(e(w)), e(end), so.log_r_hat(n), so.log_b_hat(n)], [rms(c(w)), c(end), L.r(end), L.b(end)], 3);
         end
     end
 
@@ -682,11 +745,22 @@ if nargout > 0, varargout = {app}; end
              'e25_simulink_pi', 'E25 Podsystem regulatora PI'
              'e25_simulink_rls', 'E25 Podsystem estymatora RLS'
              'e25_simulink_starzenie', 'E25 Podsystem starzenia'
+             'e26_estymacja_soc', 'E26 Estymacja SOC w symulacji'
+             'e26_nasa_soc', 'E26 Estymacja SOC, dane NASA B0005'
+             'e26_simulink_bloki', 'E26 Model Simulink: estymator SOC'
+             'e26_simulink_filtr', 'E26 Podsystem filtru Kalmana'
+             'e26_simulink_predykcja', 'E26 Podsystem predykcji'
+             'e26_simulink_wzmocnienie', 'E26 Podsystem wzmocnienia'
+             'e26_simulink_zgodnosc', 'E26 Zgodność bloków i skryptu'
+             'e27_mpc', 'E27 Sterowanie predykcyjne'
+             'e28_limit_anody', 'E28 Odporny limit potencjału anody'
+             'panel_estymacja', 'BTMS Studio: zakładka Estymacja'
              'panel_simulink', 'BTMS Studio: zakładka Simulink'
              'macierz_wymagan', 'Macierz wymagań'
              'przeglad_wynikow', 'Przegląd wyników'
              'schemat_modelu', 'Schemat modelu'
-             'schemat_ukladu', 'Schemat układu sterowania'};
+             'schemat_ukladu', 'Schemat układu sterowania'
+             'schemat_sesji', 'Schemat pętli szybkiego ładowania'};
         k = find(strcmp(D(:, 1), n), 1);
         if isempty(k), s = strrep(n, '_', ' '); else, s = D{k, 2}; end
     end
@@ -741,6 +815,11 @@ if nargout > 0, varargout = {app}; end
     end
     function plot_strategy(a, x, y, k)
         plot(a, x, y, 'Color', S.col(k), 'LineWidth', 1.8, 'DisplayName', S.short(k));
+    end
+    function clear_axes(h)
+        arrayfun(@(a) cla(a), h);
+        % cla pomija linie z HandleVisibility 'off', dlatego dodatkowo usuwanie po typie
+        for ty = {'line', 'constantline', 'patch', 'stair'}, delete(findall(h, 'Type', ty{1})); end
     end
     function limit_line(a, y)
         yline(a, y, '--', 'Color', S.red, 'HandleVisibility', 'off');

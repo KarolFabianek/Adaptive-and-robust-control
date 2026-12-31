@@ -10,4 +10,6 @@ st.t_flow = 0;
 st.dmod = 0;
 st.SOH = SOH;
 st.SOH_hat = SOH;
+st.est = [];     % estymator SOC z czujnikami (sensor_init), [] gdy stan jest znany
+st.mpc = [];     % pamięć sterowania predykcyjnego
 end

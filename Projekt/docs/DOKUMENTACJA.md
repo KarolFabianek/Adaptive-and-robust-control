@@ -6,7 +6,7 @@ Cel: co najmniej 80% pojemności baterii po 10 latach eksploatacji.
 
 Karol Fabianek, Paweł Fortuna, Sterowanie adaptacyjne i odporne, Politechnika Opolska, WEAiI
 
-Wszystkie liczby w tym dokumencie pochodzą z plików `Projekt/results/*.csv`, wygenerowanych w MATLAB R2026b z Simulinkiem. Odtworzysz je poleceniem `run_all`. Ćwiczenia laboratoryjne opisuje [LABORATORIUM.md](../../LABORATORIUM.md), a tekst wykładu plik [SKRYPT_WYKLADU.md](../../Prezentacja/SKRYPT_WYKLADU.md).
+Wszystkie liczby w tym dokumencie pochodzą z plików `Projekt/results/*.csv`, wygenerowanych w MATLAB R2026b z Simulinkiem. Odtworzysz je poleceniem `run_all`. Zwięzły opis całości zawiera [sprawozdanie](../../Sprawozdanie/SPRAWOZDANIE_BTMS.pdf). Ćwiczenia laboratoryjne opisuje [LABORATORIUM.md](../../LABORATORIUM.md), a tekst wykładu plik [SKRYPT_WYKLADU.md](../../Prezentacja/SKRYPT_WYKLADU.md).
 
 ---
 
@@ -45,6 +45,7 @@ Projekt rozszerza pierwotny model z wykładu (tag `v1-wyklad`) i usuwa jego upro
 | brak kontroli napięcia | pełne CC-CV, 4,20 V/ogniwo, koniec przy C/20 |
 | rezystancja z funkcji liniowej | R(T) wg Arrheniusa, identyfikacja RLS online (E07) |
 | Tc niemierzalne | obserwator zredukowanego rzędu |
+| SOC przyjęte jako znane | filtr Kalmana EKF-AR z estymacją błędu czujnika i rezystancji (E26) |
 | brak sprzężenia wpływu SOH na R i Qn | co miesiąc SOH skaluje pojemność i rezystancje |
 | przyjęte współczynniki starzenia | model półempiryczny + Monte Carlo + dane NASA B0005 |
 
@@ -206,6 +207,74 @@ Trajektoria odniesienia kończy się na 82%, czyli z zapasem 2 p.p. nad celem. W
 | **LIFE** | GS-PI + FF + grzanie | I_an + nadzór + CV | „just in time” do 79% | chłodzenie > 29°C | brak |
 | **LIFE-ADAPT** | jak LIFE | jak LIFE | jak LIFE, cel z λ | jak LIFE, próg z λ | **RLS i PI ustawiają λ** |
 | **LIFE-PRO** | jak LIFE | jak LIFE | jak LIFE-ADAPT | także bez ładowarki: chłodzenie powyżej 33°C z energii baterii, do 31°C | jak LIFE-ADAPT |
+| **LIFE-ROB** | jak LIFE | I_an dla rezystancji anody większej o 43% | jak LIFE | jak LIFE | brak, zapas na najgorszy przypadek |
+| **LIFE-ADR** | jak LIFE | I_an z rezystancji z filtru EKF-AR | jak LIFE | jak LIFE | **estymata rezystancji w limicie prądu** |
+| **MPC** | z predykcji na 15 min | z predykcji, ograniczony przez I_an | jak LIFE | jak LIFE | brak |
+| **MPC-ADR** | jak MPC | jak MPC, I_an jak w LIFE-ADR | jak LIFE | jak LIFE | jak LIFE-ADR |
+
+Strategie LIFE-ROB, LIFE-ADR, MPC i MPC-ADR zmieniają tylko szybkie ładowanie. Opisują je punkty 4.7 i 4.8, a wyniki E27 i E28.
+
+### 4.6 Estymator SOC. Filtr Kalmana adaptacyjny i odporny (EKF-AR)
+
+BMS nie mierzy SOC. Całkowanie prądu przenosi błąd początkowy i błąd czujnika prądu na wynik, a filtr Kalmana koryguje je pomiarem napięcia (Plett 2015, tom II). Funkcja `soc_ekf` estymuje cztery stany jednego ogniwa: SOC, napięcie gałęzi RC, przesunięcie czujnika prądu b i mnożnik rezystancji r. Zhao, Duncan i Howey (2017) pokazali, że przesunięcie czujnika prądu jest obserwowalne razem z SOC, gdy nachylenie OCV jest niezerowe.
+
+$$x = [SOC,\ V_1,\ b,\ r]^T, \qquad I = I_{m} - b$$
+
+$$U = \mathrm{OCV}(SOC) + V_1 + r\,R_0(T, SOC)\,I$$
+
+$$SOC^+ = SOC + \frac{\Delta t\, I}{3600\,Q\,SOH}, \qquad V_1^+ = a V_1 + r R_1 (1 - a) I, \qquad b^+ = b, \qquad r^+ = r$$
+
+Korekta w każdej sekundzie:
+
+$$\nu = U_m - \hat U, \qquad S = H C H^T + R, \qquad K = C H^T / S, \qquad \hat x \leftarrow \hat x + K \nu$$
+
+$$H = \left[\ \frac{d\,\mathrm{OCV}}{d\,SOC},\ \ 1,\ \ -r R_0,\ \ R_0 I\ \right]$$
+
+Macierz kowariancji C aktualizuje postać Josepha, która zachowuje symetrię i dodatnią określoność mimo zaokrągleń.
+
+**Adaptacja.** Wariancja pomiaru R wynika z filtrowanej mocy innowacji (Mehra 1970, Mohamed i Schwarz 1999). Stała czasowa filtru wynosi 60 s:
+
+$$\hat C_\nu \leftarrow \hat C_\nu + \frac{\Delta t}{T_\nu}\left(\nu^2 - \hat C_\nu\right), \qquad R = \max\left(R_{nom},\ \hat C_\nu - H C H^T\right)$$
+
+Gdy model przestaje pasować do pomiaru, na przykład na mrozie, R rośnie i filtr mniej ufa napięciu.
+
+**Odporność.** Innowacja większa niż 3 odchylenia dostaje wagę Hubera: R jest mnożone przez w², gdzie w = |ν|/(3√S). Pojedyncza próbka odstająca zmienia więc estymatę tylko w ograniczonym stopniu.
+
+Klasyczny filtr porównawczy EKF ma dwa stany (SOC i V₁) i stałe kowariancje. Nastawy obu filtrów są w sekcji `P.ekf` pliku `bms_params.m`.
+
+### 4.7 Odporny i adaptacyjny limit anody (LIFE-ROB, LIFE-ADR, MPC-ADR)
+
+Limit I_an z punktu 4.3 korzysta z rezystancji anody R_an z modelu. Zapas 15 mV chroni przed litowaniem, dopóki błąd względny rezystancji nie przekracza
+
+$$\delta_{max} = \frac{\varphi_{m}}{U_{an}(SOC) - \varphi_{m}}, \qquad \varphi_m = 15\ \mathrm{mV}$$
+
+Jest to od 10% przy SOC 20% do 17% przy SOC 80%. Rezystancja ogniw po latach i na mrozie może różnić się bardziej. Dwa warianty limitu usuwają tę słabość:
+
+$$I_{an} = n_p\,\frac{U_{an}(SOC) - \varphi_m}{(1 + \delta)\,\bar r\,R_{an}(\hat T_c, \widehat{SOH})}$$
+
+| Wariant | Mnożnik $\bar r$ | Zapas δ | Zasada |
+|---|---|---:|---|
+| LIFE | 1 | 0 | model nominalny |
+| LIFE-ROB | 1 | 43% | najgorszy przypadek: rezystancja +30% i dodatkowo R_an +10% |
+| LIFE-ADR | $\hat r + 2\sigma_r$ | 10% | górna granica przedziału ufności estymaty z filtru EKF-AR |
+
+Na początku sesji σ_r jest duże i LIFE-ADR ładuje ostrożnie. W miarę zbierania pomiarów σ_r maleje i limit zbliża się do rzeczywistego. Założenie: rezystancja anody rośnie w tej samej proporcji co rezystancja całego ogniwa, z odchyłką do 10%, którą pokrywa δ.
+
+### 4.8 Sterowanie predykcyjne szybkim ładowaniem (MPC)
+
+![Pętla szybkiego ładowania](../figures/schemat_sesji.png)
+
+Regulator `mpc_charging` co 30 s przewiduje przebieg ładowania na 15 min (30 kroków) nieliniowym modelem `pack_step` i wyznacza jednocześnie prąd oraz chłodzenie albo grzanie. Koszt jest wyrażony w minutach:
+
+$$J = \sum_{k=1}^{N} 2 T_s\, \frac{SOC_{cel} - SOC_k}{SOC_{cel} - SOC_0} - \frac{60\,Q\,SOH}{I_{max}}\, SOC_N + w_E E_{term} + w_Q \Delta Q + w_s \sum_{k=1}^{N} s_k$$
+
+$$0 \le I_k \le I_{max}, \quad -1 \le u_k \le 1, \quad \varphi_{an,k} \ge 15\ \mathrm{mV}, \quad U_k \le 4{,}2\ \mathrm V, \quad T_{c,k} \le 37\ ^\circ\mathrm C, \quad SOC_k \le SOC_{cel}$$
+
+Pierwszy składnik to czas ładowania, drugi wycenia ładunek dostarczony w horyzoncie, trzeci i czwarty to energia układu termicznego (w_E = 0,1 min/kWh) i utrata pojemności (w_Q = 0,01 min/ppm). Zmienne s_k rozluźniają ograniczenia stanu za wysoką karę, dzięki czemu zadanie ma zawsze rozwiązanie.
+
+Model jest linearyzowany wzdłuż poprzedniego rozwiązania. W każdej próbce wykonywana jest jedna iteracja (real-time iteration, Diehl i in. 2005), czyli jedno zadanie kwadratowe z 90 zmiennymi. Rozwiązuje je własna funkcja `qp_ipm`: algorytm punktu wewnętrznego z predyktorem i korektorem Mehrotry (Nocedal i Wright 2006). Projekt nie wymaga więc Optimization Toolbox ani MPC Toolbox. Między próbkami, gdy MPC wybiera prąd na granicy, prąd podąża co sekundę za bieżącym limitem anody.
+
+Wariant MPC-ADR przewiduje z rezystancją z filtru EKF-AR i z limitem anody jak w LIFE-ADR. Łączy więc adaptację, odporność i predykcję.
 
 ---
 
@@ -827,6 +896,105 @@ Inną sytuację ustawia `soh_blocks_params(strategia, klimat, mnożnik_starzenia
 
 ![Zgodność i odporność](../figures/e25_petla_soh.png)
 
+### E26. Estymacja SOC filtrem Kalmana
+
+E26 porównuje całkowanie prądu (CC), klasyczny EKF i filtr EKF-AR z punktu 4.6. Każdy przypadek to 45 min jazdy miejskiej z odzyskiem energii, 10 min postoju i szybkie ładowanie do 80%.
+
+W 100 losowych przypadkach zmieniają się: błąd początkowy SOC do ±20 p.p., przesunięcie czujnika prądu do ±2 A, błąd jego wzmocnienia do ±1%, rezystancja od 80 do 130% modelu, błąd OCV do ±5 mV i otoczenie od 0 do 30°C. Co setna próbka napięcia jest odstająca o 50 mV. Wskaźniki liczone są po pierwszych 10 minutach.
+
+| Estymator | RMSE średni | RMSE najgorszy | Największy błąd, średnio | Największy błąd, najgorszy przypadek |
+|---|---:|---:|---:|---:|
+| całkowanie prądu (CC) | 9,02 p.p. | 19,63 p.p. | 9,33 p.p. | 20,13 p.p. |
+| EKF | 0,70 p.p. | 1,90 p.p. | 1,11 p.p. | 2,57 p.p. |
+| **EKF-AR** | **0,34 p.p.** | **0,72 p.p.** | **0,45 p.p.** | **1,14 p.p.** |
+
+Filtr EKF-AR podaje też parametry, których klasyczny filtr nie zna: mnożnik rezystancji z błędem RMS 1,2% (najgorszy 3,2%) i przesunięcie czujnika prądu z błędem RMS 0,14 A (najgorszy 0,31 A). Z pierwszego korzysta adaptacyjny limit anody.
+
+![Estymacja SOC](../figures/e26_estymacja_soc.png)
+
+**Pomiary NASA B0005.** Filtr sprawdzono na 166 rozładowaniach rzeczywistego ogniwa (`nasa_soc_validation.m`). Charakterystyka OCV i parametry R0, R1 i τ pochodzą z jednego cyklu, a pozostałe rozładowania służą tylko do sprawdzenia. SOC odniesienia to całka prądu względem pojemności zmierzonej w danym rozładowaniu. Estymator zna pojemność z poprzedniego rozładowania i startuje z SOC zaniżonym o 20 p.p.
+
+| Estymator | RMSE średni | RMSE mediana | RMSE najgorszy |
+|---|---:|---:|---:|
+| całkowanie prądu (CC) | 19,7 p.p. | 19,6 p.p. | 22,9 p.p. |
+| EKF | 3,8 p.p. | 2,8 p.p. | 9,8 p.p. |
+| **EKF-AR** | **1,7 p.p.** | **1,8 p.p.** | **3,8 p.p.** |
+
+Błąd na pomiarach jest większy niż w symulacji, bo model 1RC nie opisuje dokładnie końca rozładowania, a charakterystyka OCV pochodzi z prądu 1,5 do 2 A, a nie z pomiaru quasi-statycznego. Przewaga EKF-AR rośnie z wiekiem ogniwa, bo estymuje on wzrost rezystancji. Dopasowany wzrost wynosi 1,27 na jednostkę utraty pojemności, a model projektu przyjmuje γ_R = 2,5. Dla tego ogniwa model projektu jest więc ostrożny.
+
+![Estymacja SOC na danych NASA](../figures/e26_nasa_soc.png)
+
+**Model Simulink ze standardowych bloków.** Model `simulink/btms_estymator.slx` buduje skrypt `build_ekf_blocks.m`. Zawiera ogniwo 1RC, czujniki, filtr EKF-AR i ocenę estymaty: 308 bloków, bez MATLAB Function i S-Function. Równania filtru są złożone z bloków Matrix Multiply, Product, Transpose, Unit Delay, MinMax i Lookup Table. Model dyskretny liczy z krokiem 1 s.
+
+| Podsystem | Równanie |
+|---|---|
+| Ogniwo 1RC | SOC i V₁ z prądu, napięcie z rezystancją pomnożoną przez wartość rzeczywistą |
+| Czujniki BMS | przesunięcie i wzmocnienie prądu, szum, próbki odstające |
+| Filtr: innowacja i wzmocnienie | ν = U_m − Û, S = HCHᵀ + R w², K = CHᵀ/S |
+| Filtr: korekta | x̂ + Kν z ograniczeniem SOC i r, postać Josepha |
+| Filtr: adaptacja R | filtr mocy innowacji i R = max(R_nom, Ĉ − HCHᵀ) |
+| Filtr: predykcja | x⁺ = f(x̂, I), C⁺ = FCFᵀ + Q Δt |
+
+`run_ekf_blocks` porównuje model ze skryptem w czterech przypadkach. Największa różnica SOC wynosi 1,3·10⁻¹³ p.p., a mnożnika rezystancji 1,1·10⁻¹⁴, czyli tyle, ile wynoszą zaokrąglenia. Inny przypadek ustawia `ekf_blocks_params(mnożnik_rezystancji, przesunięcie_A, błąd_SOC, otoczenie)`.
+
+![Model estymatora](../figures/e26_simulink_bloki.png)
+
+![Podsystem filtru Kalmana](../figures/e26_simulink_filtr.png)
+
+![Podsystem wzmocnienia](../figures/e26_simulink_wzmocnienie.png)
+
+![Podsystem predykcji](../figures/e26_simulink_predykcja.png)
+
+![Zgodność bloków i skryptu](../figures/e26_simulink_zgodnosc.png)
+
+### E27. Sterowanie predykcyjne szybkim ładowaniem
+
+Strategia LIFE składa się z prostych limitów. E27 sprawdza, ile traci ona względem regulatora MPC z punktu 4.8, który optymalizuje prąd i temperaturę w ruchomym horyzoncie. Auto jest podłączone zimne, bez podgrzewania w drodze, SOC rośnie od 20 do 80%.
+
+| Otoczenie | 300 A, LIFE: czas, energia, utrata | 300 A, MPC | 500 A, LIFE | 500 A, MPC |
+|---:|---:|---:|---:|---:|
+| −20°C | 38,8 min, 2,45 kWh, 61 ppm | 39,0 min, 2,43 kWh, 57 ppm | 34,1 min, 2,58 kWh, 152 ppm | 34,0 min, 2,74 kWh, 167 ppm |
+| −10°C | 31,7 min, 1,73 kWh, 67 ppm | 32,0 min, 1,70 kWh, 62 ppm | 26,6 min, 1,87 kWh, 169 ppm | 26,5 min, 2,02 kWh, 182 ppm |
+| 0°C | 25,7 min, 1,10 kWh, 75 ppm | 26,0 min, 1,04 kWh, 70 ppm | 20,1 min, 1,24 kWh, 197 ppm | 20,0 min, 1,39 kWh, 208 ppm |
+| 10°C | 21,9 min, 0,61 kWh, 88 ppm | 22,0 min, 0,52 kWh, 80 ppm | 15,6 min, 0,77 kWh, 232 ppm | 15,5 min, 0,88 kWh, 239 ppm |
+| 25°C | 21,0 min, 0,42 kWh, 113 ppm | 21,0 min, 0,46 kWh, 100 ppm | 13,7 min, 0,59 kWh, 291 ppm | 14,0 min, 0,60 kWh, 287 ppm |
+| 35°C | 21,0 min, 0,70 kWh, 129 ppm | 21,0 min, 0,72 kWh, 121 ppm | 14,9 min, 0,72 kWh, 293 ppm | 15,0 min, 0,72 kWh, 287 ppm |
+
+STD-90 podłączony zimny nie kończy ładowania w 120 min przy −10 i −20°C, bo nie podgrzewa pakietu.
+
+- Czasy LIFE i MPC różnią się najwyżej o 0,3 min. Limit potencjału anody jest więc prawie optymalny. Podobny wniosek dla modelu elektrochemicznego podają Li i in. (2021): regulator PI przełączany ograniczeniami dorównuje nieliniowemu MPC przy dużo mniejszym koszcie obliczeń.
+- MPC dla stacji 300 A zmniejsza utratę pojemności o 4 do 13 ppm na sesję przy tym samym czasie, głównie dzięki łagodniejszemu grzaniu.
+- Horyzont musi objąć zysk z podgrzania. Przy −20°C horyzont do 2,5 min nie widzi tego zysku, regulator nie grzeje i ładowanie nie kończy się w 120 min. Horyzont 5 min daje 46 min, a od 10 min wynik wynosi 39 min. Przy −10°C odpowiednio 62,5 min dla 2,5 min i 32 min od 10 min.
+- Waga energii zamienia czas na energię. Przy −10°C w_E = 1 min/kWh skraca zużycie z 1,70 do 1,34 kWh za cenę 1 min, a w_E = 3 do 0,95 kWh za cenę 12,5 min.
+- Sesja wymaga od 35 do 85 zadań kwadratowych. Każde, razem z linearyzacją modelu, trwa w MATLAB-ie około 20 ms, a reszta warunków KKT nie przekracza 10⁻⁷. Obliczenia mieszczą się więc w okresie 30 s z dużym zapasem.
+
+W projekcie pozostaje LIFE jako strategia podstawowa. MPC potwierdza jej nastawy i daje projektantowi pokrętło między czasem, energią i trwałością.
+
+![Sterowanie predykcyjne](../figures/e27_mpc.png)
+
+### E28. Odporny i adaptacyjny limit anody
+
+E28 sprawdza limity z punktu 4.7, gdy regulator nie zna rezystancji pakietu. W 200 losowych sesjach rezystancja całego ogniwa różni się od modelu o −20 do +30%, rezystancja anody dodatkowo o ±10%, otoczenie ma od −15 do 15°C, a połowa sesji zaczyna się bez podgrzewania w drodze. Czujnik prądu ma przesunięcie do ±2 A i błąd wzmocnienia do ±1%, a SOC błąd początkowy do ±5 p.p. Wszystkie strategie korzystają z SOC z filtru EKF-AR. Wzorzec to LIFE, która zna prawdziwe parametry i stan.
+
+| Limit | Sesje z φ_an < 0 V | Najmniejszy potencjał anody | Litowanie: średnio i najgorszy przypadek | Mediana czasu | Średnia utrata w sesji |
+|---|---:|---:|---:|---:|---:|
+| STD-90 | 34,5% | −44,4 mV | 128 i 1677 ppm | 54,1 min | 158 ppm |
+| LIFE | 28,5% | −54,3 mV | 61 i 1198 ppm | 21,9 min | 153 ppm |
+| LIFE-ROB | 0,0% | 10,0 mV | 0 i 0 ppm | 23,1 min | 91 ppm |
+| LIFE-ADR | 0,0% | 14,9 mV | 0 i 0 ppm | 22,4 min | 92 ppm |
+| MPC-ADR | 0,0% | 14,9 mV | 0 i 0 ppm | 23,0 min | 86 ppm |
+| wzorzec | 0,0% | 9,8 mV | 0 i 0 ppm | 21,9 min | 92 ppm |
+
+- Limit nominalny LIFE zawodzi w 28,5% sesji. Zapas 15 mV wystarcza tylko do błędu rezystancji od 10 do 17%, zgodnie ze wzorem z punktu 4.7.
+- LIFE-ROB i LIFE-ADR nie dopuszczają do litowania w żadnej sesji. Średnia utrata pojemności spada ze 153 do około 92 ppm, czyli do poziomu wzorca.
+- Zapas na najgorszy przypadek kosztuje względem wzorca średnio 1,6 min, a adaptacja 0,6 min. Adaptacja nie karze baterii, której rezystancja jest mniejsza od przyjętej.
+- MPC-ADR także nie dopuszcza do litowania i ma najmniejszą utratę pojemności, 86 ppm. Ładuje o około 0,5 min dłużej niż LIFE-ADR, bo jego koszt uwzględnia energię i starzenie.
+- Estymata rezystancji na końcu sesji ma błąd RMS 1,5%, a największy 3,0%.
+
+LIFE-ADR nie jest lepszy w każdej sesji. Przy rezystancji większej o 30% i −5°C ładuje 32,0 min, a LIFE-ROB 31,6 min, bo na początku sesji estymata jest niepewna. Zysk adaptacji pojawia się w bateriach z rezystancją bliską modelowi albo mniejszą.
+
+![Odporny i adaptacyjny limit anody](../figures/e28_limit_anody.png)
+
 ### Testy poprawności (`run_tests`)
 
 | test | wynik | wartość |
@@ -863,8 +1031,14 @@ Inną sytuację ustawia `soh_blocks_params(strategia, klimat, mnożnik_starzenia
 | T30 LQI: rozwiązanie DARE i stabilna pętla | OK | reszta 9,8·10⁻¹³, największy biegun 0,9922 |
 | T31 H∞: norma pętli do γ = 1, wzmocnienie ±67% i G_cs ±20% | OK | norma 0,986 |
 | T32 MRAC: P > 0, pochodna V ujemna, estymata sprawności 100% i 60% | OK | 1,000 i 0,600 |
-| T33 modele z bloczków bez MATLAB Function i S-Function | OK | 878 bloków, funkcji 0 |
+| T33 modele z bloczków bez MATLAB Function i S-Function | OK | 1186 bloków, funkcji 0 |
 | T34 tablice pętli SOH zgodne z modelem doby i parametrami P | OK | 0 |
+| T35 EKF-AR: RMSE SOC do 0,5 p.p., rezystancja do 2%, przesunięcie do 0,4 A | OK | 0,03 p.p., 0,007, 0,10 A |
+| T36 EKF-AR: błąd SOC w granicach 3σ przez co najmniej 99% czasu | OK | 100,0% |
+| T37 solver QP: rozwiązanie znane analitycznie i reszta KKT losowych zadań | OK | 4,8·10⁻⁷ i 9,3·10⁻⁸ |
+| T38 MPC w −10°C: anoda, temperatura, czas względem LIFE | OK | 32,0 i 31,7 min |
+| T39 rezystancja +30%: LIFE poniżej 0 V, LIFE-ROB i LIFE-ADR powyżej | OK | −28,4, 25,2 i 27,1 mV |
+| T40 pomiary NASA B0005: EKF-AR dokładniejszy niż EKF i całkowanie prądu | OK | 19,7, 3,8 i 1,7 p.p. |
 
 ---
 
@@ -893,9 +1067,12 @@ Granice wyniku: czujnik prądu zawyżający o 2% obniża SOH LIFE-ADAPT w Dubaju
 | sterowanie optymalne LQI | chłodzenie, równanie Riccatiego i całkowanie uchybu | największy uchyb po skoku strat 0,62 K zamiast 3,85 K z PI (E24) |
 | sterowanie odporne H∞ | chłodzenie, niepewność wzmocnienia ±67% i G_cs ±20% | γ_min = 0,876, uchyb po awarii 40% chłodzenia 0,09 K (E24) |
 | adaptacja według modelu odniesienia (MRAC) | chłodzenie, prawo adaptacji z funkcji Lapunowa | estymata sprawności po awarii 60%, uchyb 0,13 K zamiast 0,20 K z LQI (E24) |
+| estymacja stanu i parametrów | filtr Kalmana EKF-AR: SOC, przesunięcie czujnika prądu, rezystancja | RMSE SOC 0,34 p.p. w 100 losowych przypadkach, 1,7 p.p. na pomiarach NASA (E26) |
+| sterowanie predykcyjne | nieliniowe MPC prądu i temperatury z własnym solverem QP | czas jak LIFE do 0,3 min, energia i utrata pojemności z wag kosztu (E27) |
+| odporny i adaptacyjny limit prądu | potencjał anody przy nieznanej rezystancji | litowanie w 28,5% sesji z limitem nominalnym, w żadnej z LIFE-ROB, LIFE-ADR i MPC-ADR (E28) |
 | analiza niepewności | Monte Carlo, wrażliwość, błędny model starzenia | E06, E14, E16, E17, E25 |
 | weryfikacja modelu | pakiet z modułów, symulacja każdego dnia, normy klimatyczne | błąd modelu skupionego do 0,2 p.p. (E18), metody wieloskalowej do 0,09 p.p. (E19), modelu klimatu do 0,46 p.p. (E20) |
-| dwie implementacje | Simulink ze standardowych bloków i skrypt MATLAB | sesja z dojazdem: czas ładowania do 0,03 min, T_c,max do 0,01 K, utrata pojemności do 0,1 ppm (E22), siedem regulatorów chłodzenia: T_c do 0,01 K (E24), pętla SOH przez 10 lat: SOH do 0,04 p.p. (E25) |
+| dwie implementacje | Simulink ze standardowych bloków i skrypt MATLAB | sesja z dojazdem: czas ładowania do 0,03 min, T_c,max do 0,01 K, utrata pojemności do 0,1 ppm (E22), siedem regulatorów chłodzenia: T_c do 0,01 K (E24), pętla SOH przez 10 lat: SOH do 0,04 p.p. (E25), filtr Kalmana: SOC do 10⁻¹² p.p. (E26) |
 | optymalizacja wielokryterialna | front Pareto czasu ładowania i utraty pojemności, 144 nastawy | nastawy z frontu: +0,22 do +0,59 p.p. SOH po 10 latach (E23) |
 | porównanie z praktyką | czas szybkiego ładowania samochodów seryjnych | 24,5 min od 10 do 80% przy 25°C, samochody od 24 do 34 min (E21) |
 
@@ -909,6 +1086,9 @@ Granice wyniku: czujnik prądu zawyżający o 2% obniża SOH LIFE-ADAPT w Dubaju
 - Pętla SOH w E05 do E15 dostaje pomiar pojemności jako wartość prawdziwą z szumem 0,5 p.p. Pomiar z ładunku i OCV, wraz z błędem czujnika prądu, bada E16. Model pomiaru pomija histerezę OCV i niepełną relaksację napięcia po postoju.
 - E24 porównuje same regulatory chłodzenia przy znanych stratach cieplnych i stałym otoczeniu. Nie liczy zużycia napędu ani energii. Gwarancja H∞ dotyczy sprzężenia od stanu, a dowód MRAC układu bez nasycenia i szumu.
 - Obciążenie miesiąca w modelu E25 pochodzi z tablic policzonych skryptem doby. Zmiana parametrów pakietu wymaga ponownego policzenia tablic, co `soh_load_tables` robi samo.
+- W E01 do E25 regulator zna SOC. Pracę ze SOC z filtru i błędami czujników sprawdzają E26 i E28. Filtr zna pojemność z pętli SOH i charakterystykę OCV z dokładnością do 5 mV. Histerezy OCV nie modelujemy.
+- LIFE-ADR zakłada, że rezystancja anody zmienia się razem z rezystancją ogniwa z odchyłką do 10%. Bez elektrody odniesienia nie da się tego sprawdzić w pojeździe.
+- MPC w E27 zna parametry pakietu. Porównanie dotyczy więc struktury regulatora, a nie odporności. Wariant z nieznaną rezystancją (MPC-ADR) bada E28.
 - Poziom starzenia kalendarzowego wynosi 0,62 wartości modelu Schmalstiega i in. (2014). Przy starzeniu jak w źródle cel 80% w Dubaju nie jest osiągalny żadną z badanych strategii (E17).
 
 ---
@@ -918,7 +1098,7 @@ Granice wyniku: czujnik prądu zawyżający o 2% obniża SOH LIFE-ADAPT w Dubaju
 ```
 Projekt/
 ├── start_here.m              menu
-├── run_all.m                 testy, E01–E25, macierz wymagań, results/PODSUMOWANIE.md
+├── run_all.m                 testy, E01–E28, macierz wymagań, results/PODSUMOWANIE.md
 ├── URUCHOM.bat               otwiera MATLAB i przewodnik
 ├── przewodnik.m              cały projekt krok po kroku
 ├── panel.m                   BTMS Studio, interaktywna aplikacja (dodatek)
@@ -937,16 +1117,20 @@ Projekt/
 │             capacity_estimator.m            pomiar pojemności z ładunku i OCV
 │             design_regulators.m             synteza LQI, H∞ i MRAC (E24)
 │             riccati_dare.m, riccati_care.m, regulator_loop.m
+│             soc_ekf_init.m, soc_ekf.m       filtr Kalmana EKF i EKF-AR (E26)
+│             mpc_charging.m, qp_ipm.m        sterowanie predykcyjne i solver QP (E27)
 ├── sim/      bms_step.m                      krok układu zamkniętego
 │             simulate_session.m, simulate_day.m, simulate_lifetime.m, simulate_fault.m
 │             climate_profile.m, climate_mean.m, ambient_temp.m, init_state.m
 │             bench_scenario.m, simulate_bench.m, bench_metrics.m   próba stanowiskowa (E24)
-├── experiments/ exp01 … exp08, exp10 … exp21, exp23, exp24, make_overview.m, make_requirements.m, make_diagrams.m, perturb_params.m
-├── lab/      lab1 do lab6, ćwiczenia laboratoryjne (opis: LABORATORIUM.md)
+│             sensor_init.m, sensor_step.m, simulate_estimation.m   czujniki i estymacja (E26, E28)
+├── experiments/ exp01 … exp08, exp10 … exp21, exp23, exp24, exp26 … exp28, nasa_soc_validation.m, make_overview.m, make_requirements.m, make_diagrams.m, perturb_params.m
+├── lab/      lab1 do lab7, ćwiczenia laboratoryjne (opis: LABORATORIUM.md)
 ├── simulink/ build_btms_simulink.m, run_simulink_validation.m, btms_life_simulink.slx   E09, bloki MATLAB Function
 │             build_btms_blocks.m, btms_blocks_params.m, run_simulink_blocks.m, btms_bloki.slx   E22, standardowe bloki
 │             build_bench_blocks.m, bench_blocks_params.m, run_bench_blocks.m, btms_regulatory.slx   E24, standardowe bloki
 │             build_soh_blocks.m, soh_load_tables.m, soh_blocks_params.m, run_soh_blocks.m, btms_10_lat.slx   E25, standardowe bloki
+│             build_ekf_blocks.m, ekf_blocks_params.m, run_ekf_blocks.m, btms_estymator.slx   E26, standardowe bloki
 │             open_model.m                    otwieranie schematów
 │             private/                        wspólne narzędzia do budowy schematów
 ├── tests/    run_tests.m
@@ -958,18 +1142,19 @@ Projekt/
 
 ### Aplikacja BTMS Studio (`panel`)
 
-Polecenie `panel` otwiera aplikację z dziewięcioma zakładkami. Każda zakładka liczy wyniki tymi samymi funkcjami co eksperymenty.
+Polecenie `panel` otwiera aplikację z dziesięcioma zakładkami. Każda zakładka liczy wyniki tymi samymi funkcjami co eksperymenty.
 
 | Zakładka | Zawartość |
 |---|---|
 | Projekt | wymagania i ich spełnienie, tabela SOH z E05, schemat układu, uruchomienie testów |
-| Szybkie ładowanie | sesja DC dla wybranych strategii, temperatury, SOC i wariantu pakietu. Wskaźniki, przebiegi i cyfrowy bliźniak pakietu: rdzeń, powierzchnia, ciecz, SOC, prąd i potencjał anody. Suwak i przycisk „Odtwórz” przewijają sesję w czasie |
+| Szybkie ładowanie | sesja DC dla wybranych strategii, w tym MPC i limitów LIFE-ROB, LIFE-ADR, MPC-ADR, temperatury, SOC i wariantu pakietu. Lista „Rzeczywista bateria” zwiększa rezystancję pakietu o 30% bez wiedzy regulatora. Wskaźniki, przebiegi i cyfrowy bliźniak pakietu: rdzeń, powierzchnia, ciecz, SOC, prąd i potencjał anody. Suwak i przycisk „Odtwórz” przewijają sesję w czasie |
 | Doba | 24 godziny użytkowania w wybranym klimacie, miesiącu i rodzaju dnia, klimat z sinusoidy albo z norm |
 | 10 lat | eksploatacja z pętlą SOH: SOH, poziom ochrony λ, docelowy SOC, energia układu termicznego. Przebieg dzienny, liczba szybkich ładowań, horyzont i model klimatu do wyboru |
 | Regulator GS | suwak punktu pracy ρ, moduł L(jω), odpowiedź na skok strat 1 kW, nastawy, pulsacja odcięcia i zapas fazy dla PI i GS |
 | Metody sterowania | próba stanowiskowa z E24: wybór regulatorów, skala awarii, rzeczywisty pakiet, stała czasowa napędu, szum czujnika i szybkość adaptacji MRAC. Przebiegi, estymata sprawności chłodzenia i tabela wskaźników |
+| Estymacja | jazda, postój i szybkie ładowanie z trzema estymatorami SOC. Pola błędu początkowego, przesunięcia i wzmocnienia czujnika prądu, rezystancji, błędu OCV i temperatury. Przebieg SOC, błąd, estymata rezystancji i przesunięcia, tabela błędów |
 | Anoda | mapa bezpiecznego prądu w funkcji temperatury i SOC, potencjał anody w funkcji prądu, suwaki temperatury i SOC, wybór SOH |
-| Simulink | wybór jednego z trzech modeli z bloczków, strategii albo regulatora i warunków. Przycisk „Uruchom symulację” liczy model i nakłada wynik skryptu, tabela porównuje oba. Podgląd schematów i otwarcie modelu w Simulinku |
+| Simulink | wybór jednego z czterech modeli z bloczków, strategii albo regulatora i warunków. Przycisk „Uruchom symulację” liczy model i nakłada wynik skryptu, tabela porównuje oba. Podgląd schematów i otwarcie modelu w Simulinku |
 | Wyniki | wszystkie wykresy z folderu `figures` z opisami |
 
 ---
@@ -1000,3 +1185,11 @@ Polecenie `panel` otwiera aplikację z dziewięcioma zakładkami. Każda zakład
 22. Doyle J. C., Glover K., Khargonekar P. P., Francis B. A., *State-space solutions to standard H2 and H∞ control problems*, IEEE Trans. Autom. Control 34(8) (1989) 831–847.
 23. Ioannou P. A., Sun J., *Robust Adaptive Control*, Prentice Hall, 1996.
 24. Slotine J.-J. E., Li W., *Applied Nonlinear Control*, Prentice Hall, 1991.
+25. Plett G. L., *Extended Kalman filtering for battery management systems of LiPB-based HEV battery packs. Part 3. State and parameter estimation*, J. Power Sources 134(2) (2004) 277–292.
+26. Zhao S., Duncan S. R., Howey D. A., *Observability analysis and state estimation of lithium-ion batteries in the presence of sensor biases*, IEEE Trans. Control Syst. Technol. 25(1) (2017) 326–333.
+27. Mehra R. K., *On the identification of variances and adaptive Kalman filtering*, IEEE Trans. Autom. Control 15(2) (1970) 175–184.
+28. Mohamed A. H., Schwarz K. P., *Adaptive Kalman filtering for INS/GPS*, Journal of Geodesy 73 (1999) 193–203.
+29. Huber P. J., *Robust estimation of a location parameter*, Annals of Mathematical Statistics 35(1) (1964) 73–101.
+30. Diehl M., Bock H. G., Schlöder J. P., *A real-time iteration scheme for nonlinear optimization in optimal feedback control*, SIAM J. Control Optim. 43(5) (2005) 1714–1736.
+31. Nocedal J., Wright S. J., *Numerical Optimization*, 2nd ed., Springer, 2006.
+32. Li Y., Vilathgamuwa D. M., Wikner E., Wei Z., Zhang X., Thiringer T., Wik T., Zou C., *Electrochemical model-based fast charging: physical constraint-triggered PI control*, IEEE Trans. Energy Convers. 36(4) (2021) 3208–3220.
